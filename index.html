@@ -919,6 +919,14 @@ VIEWS.habitos=()=>{
   return [add(el('div',null,'habits'),...cards)];
 };
 
+// ---- atualizar sem fechar o programa ----
+document.head.append(el('style','#refresh{display:block;width:100%;margin:0 0 6px;text-align:center}'));
+const refreshBtn=btn('↻ Atualizar',()=>{
+  if(!navigator.userAgent.includes('Casca3')){$('msg').textContent='Este botão precisa do programa mais novo. Por enquanto, feche e abra o programa.';return}
+  $('msg').textContent='Procurando atualização…';window.open('https://meupainel.invalid/atualizar');
+},'btn');refreshBtn.id='refresh';
+$('me').after(refreshBtn);
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
