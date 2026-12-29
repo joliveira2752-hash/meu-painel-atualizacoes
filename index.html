@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* layout: menu lateral (gaveta no celular), caixa de entrada no Início, um cartão por assunto. Cores da identidade ficam todas aqui em cima */
-:root{--bg:#000;--side:#0c0909;--card:#141010;--ink:#f7f3f3;--mute:#a89c9c;--line:#33262a;--brand:#e3121f;--brand-ink:#fff;--soft:#2a0a0d;--c1:#ff2d3a;--c2:#e3121f;--c3:#b3101a;--c4:#ff6b73;--c5:#8f0d15;--late:#ff6b73;color-scheme:dark}
+:root{--rgb:227,18,31;--bg:#000;--side:#0c0909;--card:#141010;--ink:#f7f3f3;--mute:#a89c9c;--line:color-mix(in srgb,var(--brand) 10%,#2b2b2b);--brand:#e3121f;--brand-ink:#fff;--soft:#2a0a0d;--c1:#ff2d3a;--c2:#e3121f;--c3:#b3101a;--c4:#ff6b73;--c5:#8f0d15;--late:#ff6b73;color-scheme:dark}
 [hidden]{display:none!important}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Onest,system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}button:disabled{opacity:.5}
@@ -59,12 +59,12 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 }
 @media(prefers-reduced-motion:reduce){#side{transition:none}}
 /* acabamento de painel: cartões com brilho, anéis, rosca, barras */
-.card{background:linear-gradient(160deg,#1b1315,#0d0a0b 70%);border-color:#2a1d20;border-radius:18px}
-.accent{border-top:1px solid #2a1d20;box-shadow:inset 0 1px 0 rgba(227,18,31,.55)}
+.card{background:linear-gradient(160deg,color-mix(in srgb,var(--brand) 5%,#141414),#0b0b0b 70%);border-color:color-mix(in srgb,var(--brand) 8%,#222222);border-radius:18px}
+.accent{border-top:1px solid color-mix(in srgb,var(--brand) 8%,#222222);box-shadow:inset 0 1px 0 rgba(var(--rgb),.55)}
 #wrap{max-width:1180px}
 #side{display:flex;flex-direction:column}#side>*{flex:none}
 #side button[data-go]{display:flex;align-items:center;gap:10px}
-#side button[aria-current=true]{background:linear-gradient(90deg,rgba(227,18,31,.35),rgba(227,18,31,.08));color:#fff;box-shadow:inset 2px 0 0 var(--brand)}
+#side button[aria-current=true]{background:linear-gradient(90deg,rgba(var(--rgb),.35),rgba(var(--rgb),.08));color:#fff;box-shadow:inset 2px 0 0 var(--brand)}
 #side svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #side button[aria-current=true] svg{stroke:var(--c1)}
 #install{margin:auto 0 8px}#streak{margin:auto 0 10px;padding:12px}#name,#side .btn{margin-bottom:6px;text-align:center;cursor:pointer}#install:not([hidden])+#streak{margin-top:0}#streak b{font-size:24px}
@@ -72,17 +72,17 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 .dots i{display:block;width:8px;height:8px;border-radius:50%;background:var(--line);margin:4px auto 0}.dots i.on{background:var(--c1);box-shadow:0 0 8px var(--c1)}
 .dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .dash>.card{margin:0;grid-column:span 4}.dash>.wide{grid-column:span 6}.dash>.hero{grid-column:span 4;position:relative;overflow:hidden;isolation:isolate}
-.hero::after{content:"";position:absolute;z-index:-1;right:-70px;top:-50px;width:260px;height:260px;border-radius:50%;background:repeating-radial-gradient(circle,rgba(255,45,58,.34) 0 1px,transparent 2px 17px),radial-gradient(closest-side,rgba(227,18,31,.55),transparent)}
+.hero::after{content:"";position:absolute;z-index:-1;right:-70px;top:-50px;width:260px;height:260px;border-radius:50%;background:repeating-radial-gradient(circle,rgba(var(--rgb),.34) 0 1px,transparent 2px 17px),radial-gradient(closest-side,rgba(var(--rgb),.55),transparent)}
 .hero h1{margin:8px 0}
 .stats{display:flex;gap:8px;margin-top:14px}.stats div{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:rgba(0,0,0,.45)}.stats b{display:block;font-size:clamp(13px,3.9vw,15px);line-height:26px;white-space:nowrap}
-.ring{width:140px;height:140px;margin:14px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c1) calc(var(--p)*1%),#2a1b1d 0);filter:drop-shadow(0 0 14px rgba(227,18,31,.35))}
-.ring>div{width:108px;height:108px;border-radius:50%;background:#110c0d;display:grid;place-content:center;text-align:center}.ring b{font-size:24px;font-variant-numeric:tabular-nums}
-.ring.donut{background:conic-gradient(var(--c1) calc(var(--p)*1%),#8f0d15 0 calc(var(--q)*1%),#2a1b1d 0)}
+.ring{width:140px;height:140px;margin:14px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c1) calc(var(--p)*1%),color-mix(in srgb,var(--brand) 8%,#222222) 0);filter:drop-shadow(0 0 14px rgba(var(--rgb),.35))}
+.ring>div{width:108px;height:108px;border-radius:50%;background:#0f0f0f;display:grid;place-content:center;text-align:center}.ring b{font-size:24px;font-variant-numeric:tabular-nums}
+.ring.donut{background:conic-gradient(var(--c1) calc(var(--p)*1%),var(--c5) 0 calc(var(--q)*1%),color-mix(in srgb,var(--brand) 8%,#222222) 0)}
 .ring.donut b{font-size:17px}
 .legend{display:flex;justify-content:center;gap:14px;font-size:12.5px;color:var(--mute);flex-wrap:wrap}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--c)}
 .bars{display:flex;align-items:flex-end;gap:10px;height:130px;margin-top:14px}
 .bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:11px;color:var(--mute)}
-.bars i{display:block;width:60%;max-width:20px;border-radius:6px 6px 2px 2px;background:linear-gradient(var(--c1),#5a070d);min-height:3px}
+.bars i{display:block;width:60%;max-width:20px;border-radius:6px 6px 2px 2px;background:linear-gradient(var(--c1),var(--c5));min-height:3px}
 @media(max-width:1000px){.dash>.card{grid-column:span 6}.dash>.hero,.dash>.wide{grid-column:1/-1}}
 @media(max-width:560px){.dash>.card{grid-column:1/-1}}
 #sub{margin:2px 0 4px 20px;border-left:1px solid var(--line);padding-left:8px}
@@ -169,7 +169,7 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 const $=i=>document.getElementById(i);
 const TYPES={tarefa:'Tarefa',atender:'Pessoas pra responder',parceria:'Parcerias',ideia:'Ideias soltas',arquivo:'Arquivos e links',reuniao:'Agenda',cobranca:'A receber',gasto:'Gasto',entrada:'Entrada'};
 const COSTS=['Marketing','Ferramentas e IA','Alimentação','Transporte','Casa','Salários','Outros'];
-const SHADES=['#ff2d3a','#ff6b73','#c4101c','#ff9aa0','#8f0d15','#e85d04','#4a2226'];
+const SHADES=['var(--c1)','var(--c4)','var(--c3)','color-mix(in srgb,var(--c1) 45%,#fff)','var(--c5)','#e85d04','#4a2226'];
 let fin='geral';
 const costOf=t=>{const x=t.toLowerCase();return /an[uú]ncio|marketing|tr[aá]fego/.test(x)?'Marketing':/\bia\b|assinatura|programa|internet/.test(x)?'Ferramentas e IA':/comida|almo|lanche|mercado|jantar|pizza/.test(x)?'Alimentação':/gasolina|uber|[oô]nibus|combust/.test(x)?'Transporte':/aluguel|luz|[aá]gua|casa/.test(x)?'Casa':/sal[aá]rio|ajudante|freela/.test(x)?'Salários':'Outros'};
 const CATS={tarefa:['Pessoal','var(--c4)'],atender:['Pessoas pra responder','var(--c1)'],parceria:['Parcerias','var(--c2)'],ideia:['Ideias soltas','var(--c5)'],arquivo:['Arquivos e links','var(--c3)']};
@@ -250,7 +250,7 @@ const VIEWS={
       add(el('div',null,'stats'),stat(String(open.length),'pendentes'),stat(did+'/'+habits.length,'hábitos hoje'),stat(money(owed),'a receber')));
     const ring=(title,pct,big,small,extra,cls)=>{const r=el('div',null,'ring'+(cls?' '+cls:''));r.style.setProperty('--p',pct);r.append(add(el('div'),el('b',big),el('span',small,'small')));return add(el('div',null,'card accent'),el('h2',title),r,extra)};
     const pct=habits.length?Math.round(did/habits.length*100):0;
-    const legend=add(el('div',null,'legend'),...[['entrou '+money(inn),'var(--c1)'],['saiu '+money(spent),'#8f0d15']].map(([t,c])=>{const sp=el('span'),i=el('i');i.style.setProperty('--c',c);return add(sp,i,document.createTextNode(t))}));
+    const legend=add(el('div',null,'legend'),...[['entrou '+money(inn),'var(--c1)'],['saiu '+money(spent),'var(--c5)']].map(([t,c])=>{const sp=el('span'),i=el('i');i.style.setProperty('--c',c);return add(sp,i,document.createTextNode(t))}));
     const donut=ring('Dinheiro do mês',inn+spent?Math.round(inn/(inn+spent)*100):0,money(inn-spent),'saldo',legend,'donut');
     donut.querySelector('.ring').style.setProperty('--q',inn+spent?100:0);
     const bars=el('div',null,'bars'),week7=[...Array(7)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-6+i);return x});
@@ -320,8 +320,8 @@ function area(values,cls){
   const g=document.createElementNS(NS,'svg');g.setAttribute('viewBox','0 0 100 40');g.setAttribute('preserveAspectRatio','none');g.setAttribute('aria-hidden','true');if(cls)g.setAttribute('class',cls);
   const min=Math.min(0,...values),max=Math.max(1,...values),pt=values.map((v,i)=>(i*100/(values.length-1))+','+(38-(v-min)/(max-min||1)*34)).join(' ');
   const add1=(tag,attrs)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);g.append(e)};
-  add1('polygon',{points:'0,40 '+pt+' 100,40',fill:'rgba(227,18,31,.22)'});
-  add1('polyline',{points:pt,fill:'none',stroke:'#ff2d3a','stroke-width':'2','vector-effect':'non-scaling-stroke'});
+  add1('polygon',{points:'0,40 '+pt+' 100,40',style:'fill:rgba(var(--rgb),.22)'});
+  add1('polyline',{points:pt,fill:'none',style:'stroke:var(--c1)','stroke-width':'2','vector-effect':'non-scaling-stroke'});
   return g;
 }
 function finance(){
@@ -343,7 +343,7 @@ function finance(){
   const breakdown=()=>{const tot={};all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(m)).forEach(x=>{const c=COSTS.includes(x.cat)?x.cat:costOf(x.title||'');tot[c]=(tot[c]||0)+x.value});
     const rows=Object.entries(tot).sort((a,b)=>b[1]-a[1]),total=sum(all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(m)));
     let at=0;const stops=rows.map(([,v],i)=>{const from=at;at+=v/total*100;return SHADES[i%7]+' '+from+'% '+at+'%'});
-    const ring=add(el('div',null,'ring donut'),add(el('div'),el('b',money(total)),el('span','no mês','small')));ring.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#2a1b1d';
+    const ring=add(el('div',null,'ring donut'),add(el('div'),el('b',money(total)),el('span','no mês','small')));ring.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'var(--line)';
     return card('','Para onde foi o dinheiro',ring,...rows.map(([c,v],i)=>{const dot=el('span','● ');dot.style.color=SHADES[i%7];return add(el('div',null,'share'),add(el('span'),dot,document.createTextNode(c)),el('span',money(v)+' · '+Math.round(v/total*100)+'%'))}))};
   const flow=()=>card('','Fluxo de caixa',el('div',money(balance[11]),'big'),el('div','saldo acumulado','small'),area(balance,'flow'),el('div',monthName(months[0])+' a '+monthName(months[11]),'small'));
 
@@ -735,6 +735,30 @@ function passwordMenu(){
 }
 $('side').append(btn('Senha',passwordMenu,'btn extra'));
 lock();
+
+// ---- cada pessoa escolhe a cor do painel ----
+document.head.append(el('style',`.cores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 8px}.cores button,.cores input{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}
+.cores button[aria-pressed=true]{border-color:#fff}.cores input{background:none;overflow:hidden}.cores input::-webkit-color-swatch-wrapper{padding:0}.cores input::-webkit-color-swatch{border:0;border-radius:50%}`));
+const PRESETS=[['Vermelho','#e3121f'],['Laranja','#f76b0a'],['Amarelo','#eab308'],['Verde','#16a34a'],['Azul','#2563eb'],['Roxo','#7c3aed'],['Rosa','#db2777']];
+const VARS=['--brand','--brand-ink','--c1','--c2','--c3','--c4','--c5','--soft','--rgb'];
+const mix=(a,b,p)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-p)+parseInt(b.slice(i,i+2),16)*p).toString(16).padStart(2,'0')).join('');
+const light=h=>[1,3,5].reduce((t,i,n)=>t+parseInt(h.slice(i,i+2),16)*[.299,.587,.114][n],0)/255;
+const colorNow=()=>{const c=localStorage.getItem('cor');return /^#[0-9a-f]{6}$/i.test(c)?c.toLowerCase():'#e3121f'};
+function paint(){
+  const root=document.documentElement.style;VARS.forEach(v=>root.removeProperty(v));
+  let c=colorNow();
+  if(c!=='#e3121f'){
+    while(light(c)<.25)c=mix(c,'#ffffff',.12); // cor muito escura some no fundo preto
+    const set={'--brand':c,'--brand-ink':light(c)>.55?'#111111':'#ffffff','--c1':mix(c,'#ffffff',.1),'--c2':c,'--c3':mix(c,'#000000',.2),'--c4':mix(c,'#ffffff',.4),'--c5':mix(c,'#000000',.4),'--soft':mix(c,'#000000',.8),'--rgb':[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)).join(',')};
+    for(const k in set)root.setProperty(k,set[k]);
+  }
+  swatches.forEach(b=>b.setAttribute('aria-pressed',b.dataset.cor===colorNow()));
+}
+const pickColor=c=>{localStorage.setItem('cor',c);paint()};
+const swatches=PRESETS.map(([name,c])=>{const b=btn('',()=>{pickColor(c);custom.value=c});b.dataset.cor=c;b.style.background=c;b.title=name;b.setAttribute('aria-label','Cor '+name);return b});
+const custom=el('input');custom.type='color';custom.title='Outra cor';custom.setAttribute('aria-label','Outra cor');custom.value=colorNow();custom.oninput=()=>pickColor(custom.value);
+$('side').append(el('p','Cor do painel','kicker'),add(el('div',null,'cores'),...swatches,custom));
+paint();
 
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
