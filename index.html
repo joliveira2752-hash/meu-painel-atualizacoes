@@ -207,7 +207,7 @@ function line(it,extra){
   const row=el('div',null,'line'+(it.done?' done':'')+(late(it)?' late':''));
   const info=[it.date?br(it.date):null,it.time,it.value!=null?money(it.value):null,late(it)?'atrasado':null].filter(Boolean).join(' · ');
   if(!['gasto','entrada'].includes(it.type)){
-    const c=btn(it.done?'✓':'',()=>save({...it,done:!it.done}),'check');c.setAttribute('aria-pressed',!!it.done);c.setAttribute('aria-label','Concluir '+it.title);row.append(c);
+    const c=btn(it.done?'✓':'',()=>save({...it,done:!it.done,doneAt:it.done?null:today()}),'check');c.setAttribute('aria-pressed',!!it.done);c.setAttribute('aria-label','Concluir '+it.title);row.append(c);
   }
   const t=el('div',null,'txt');add(t,el('b',it.title),info?el('span',info,'small'):null);
   return add(row,t,extra,trash(it));
@@ -281,8 +281,9 @@ const VIEWS={
     const v=items.filter(x=>x.kind==='video').sort((a,b)=>b.created-a.created);
     return STAGES.map((name,i)=>box(name,v.filter(x=>x.stage===i).map(x=>{
       const row=el('div',null,'line');add(row,add(el('div',null,'txt'),el('b',x.title)));
+      row.append(postDate(x));
       if(i>0)row.append(btn('Voltar',()=>save({...x,stage:i-1}),'btn'));
-      if(i<4)row.append(btn('Avançar',()=>save({...x,stage:i+1}),'btn'));
+      if(i<4)row.append(btn('Avançar',()=>save({...x,stage:i+1,postedAt:i===3?today():null}),'btn'));
       else{const n=el('input');n.type='number';n.min=0;n.placeholder='Views';n.value=x.views??'';n.style.width='100px';n.setAttribute('aria-label','Visualizações de '+x.title);n.onchange=()=>save({...x,views:n.value===''?null:Number(n.value)});row.append(n)}
       return add(row,trash(x));
     }),['var(--c5)','var(--c4)','var(--c2)','var(--c3)','var(--c1)'][i]));
@@ -324,7 +325,7 @@ function area(values,cls){
   return g;
 }
 function finance(){
-  const all=list().filter(x=>['gasto','entrada','cobranca'].includes(x.type)&&x.value!=null).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+  const all=list().filter(x=>['gasto','entrada','cobranca'].includes(x.type)&&x.value!=null&&(scope==='tudo'||areaOf(x)===scope)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
   const isIn=x=>x.type==='entrada'||(x.type==='cobranca'&&x.done),sum=l=>l.reduce((t,x)=>t+(x.value||0),0);
   const inOf=k=>sum(all.filter(x=>isIn(x)&&(x.date||'').startsWith(k))),outOf=k=>sum(all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(k)));
   const d=new Date(),months=[...Array(12)].map((_,i)=>new Date(d.getFullYear(),d.getMonth()-11+i,1)),keys=months.map(x=>iso(x).slice(0,7));
@@ -501,11 +502,12 @@ function edit(it){
   const num=v=>v===''?null:Number(v);let f;
   if(it.kind==='item'){
     f=[['title','Descrição','text',it.title],['type','Tipo','select',it.type,Object.entries(TYPES)],['date','Data','date',it.date],['time','Hora','time',it.time],['value','Valor em R$','number',it.value],
-      ['cat','Categoria do gasto','select',it.cat||costOf(it.title),COSTS.map(c=>[c,c])],['client','Cliente','select',it.client||'',[['','Nenhum'],...clients().map(c=>[c.id,c.name])]]];
+      ['cat','Categoria do gasto','select',it.cat||costOf(it.title),COSTS.map(c=>[c,c])],['area','Pessoal ou trabalho','select',areaOf(it),AREAS],['client','Cliente','select',it.client||'',[['','Nenhum'],...clients().map(c=>[c.id,c.name])]]];
   }else if(it.kind==='client')f=[['name','Nome','text',it.name],['phone','WhatsApp com DDD','tel',it.phone]];
   else if(it.kind==='prompt')f=[['title','Nome','text',it.title],['tool','Ferramenta','text',it.tool],['text','Prompt','textarea',it.text]];
   else if(it.kind==='goal')f=[['title','Meta','text',it.title],['target','Chegar em','number',it.target],['year','Ano','number',it.year]];
   else if(it.kind==='rule')f=[['title','Descrição','text',it.title],['value','Valor em R$','number',it.value],['day','Dia do mês','number',it.day]];
+  else if(it.kind==='video')f=[['title','Nome','text',it.title],['post','Data de postagem','date',it.post]];
   else f=[['title','Nome','text',it.title]];
   modal('Editar',f,o=>{
     const n={...it,...o};
@@ -527,7 +529,7 @@ function runRules(){
     let k=r.next,n=0;const limit=r.type==='cobranca'?iso(soon):today();
     while(dayIn(k,r.day)<=limit&&n<24){
       const id=r.id+'-'+k;
-      if(!items.some(x=>x.id===id))save({id,created:Date.now()+n,kind:'item',done:false,type:r.type,title:r.title,value:r.value,cat:r.cat,client:r.client||null,date:dayIn(k,r.day)}).catch(()=>{});
+      if(!items.some(x=>x.id===id))save({id,created:Date.now()+n,kind:'item',done:false,type:r.type,title:r.title,value:r.value,cat:r.cat,area:r.area||null,client:r.client||null,date:dayIn(k,r.day)}).catch(()=>{});
       k=nextMonth(k);n++;
     }
     if(k!==r.next)save({...r,next:k}).catch(()=>{});
@@ -543,8 +545,8 @@ const mrep=el('input');mrep.type='checkbox';mrep.id='mrep';
 $('f-money').querySelector('.go').before(mclient,add(el('label',null,'check-l'),mrep,document.createTextNode('Repete todo mês')));
 function fillClients(){const v=mclient.value;mclient.replaceChildren(...[['','Sem cliente'],...clients().map(c=>[c.id,c.name])].map(([id,n])=>{const o=el('option',n);o.value=id;return o}));mclient.value=clients().some(c=>c.id===v)?v:'';mclient.hidden=$('mk').value==='gasto'||!clients().length}
 function addMoney(){
-  const type=val('mk'),o={kind:'item',type,title:val('mt'),value:Number(val('mv')),date:val('md')||today(),cat:type==='gasto'?val('mcat'):null,client:type==='gasto'?null:mclient.value||null};
-  if(mrep.checked)create({kind:'rule',type,title:o.title,value:o.value,cat:o.cat,client:o.client,day:Number(o.date.slice(8)),next:nextMonth(o.date.slice(0,7))});
+  const type=val('mk'),o={kind:'item',type,title:val('mt'),value:Number(val('mv')),date:val('md')||today(),cat:type==='gasto'?val('mcat'):null,client:type==='gasto'?null:mclient.value||null,area:marea.value};
+  if(mrep.checked)create({kind:'rule',type,title:o.title,value:o.value,cat:o.cat,area:o.area,client:o.client,day:Number(o.date.slice(8)),next:nextMonth(o.date.slice(0,7))});
   return o;
 }
 $('mk').addEventListener('change',fillClients);
@@ -627,6 +629,112 @@ go=function(v,keep){
   if(f)fillClients();
 };
 if(!localStorage.getItem('guia'))guide();
+
+// ---- senha, pessoal/trabalho, calendários e resumo da semana ----
+document.head.append(el('style',`.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal>span{font-size:11px;color:var(--mute);text-align:center}
+.cal button{min-height:58px;border:1px solid var(--line);border-radius:10px;padding:4px;text-align:left;font-size:12px;overflow:hidden;display:block}
+.cal button[aria-pressed=true]{border-color:var(--c1);background:var(--soft)}.cal button.hj b{color:var(--c1)}
+.cal em{display:block;font-style:normal;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal i{display:none;width:7px;height:7px;border-radius:50%;background:var(--c1);margin:4px auto 0}
+.calhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.calhead h2{margin:0}
+@media(max-width:620px){.cal button{min-height:42px;text-align:center}.cal em{display:none}.cal em~i{display:block}}
+#lock{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center;padding:20px}#lock form{width:min(320px,100%);text-align:center}#lock input{width:100%;margin:10px 0;text-align:center}`));
+
+// calendário usado pela Agenda e pelo Conteúdo
+const calState={agenda:{m:today().slice(0,7),day:''},conteudo:{m:today().slice(0,7),day:''}};
+function calendar(key,title,events,onDay){
+  const st=calState[key],[y,m]=st.m.split('-').map(Number);
+  const move=n=>{st.m=iso(new Date(y,m-1+n,1)).slice(0,7);st.day='';render(true)};
+  const grid=el('div',null,'cal');for(const w of 'DSTQQSS')grid.append(el('span',w));
+  for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
+  for(let d=1;d<=new Date(y,m,0).getDate();d++){
+    const k=st.m+'-'+pad(d),ev=events.filter(e=>e.date===k);
+    const b=btn('',()=>{st.day=st.day===k?'':k;if(st.day&&onDay)onDay(k);render(true)},k===today()?'hj':'');
+    b.append(el('b',String(d)),...ev.slice(0,2).map(e=>el('em',e.title)),ev.length?el('i'):'');
+    b.setAttribute('aria-pressed',st.day===k);b.setAttribute('aria-label',br(k)+(ev.length?': '+ev.map(e=>e.title).join(', '):''));grid.append(b);
+  }
+  const name=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  return add(el('div',null,'card accent'),add(el('div',null,'calhead'),btn('‹',()=>move(-1),'btn'),el('h2',title+' · '+name),btn('›',()=>move(1),'btn')),grid);
+}
+const baseAgenda=VIEWS.agenda;
+VIEWS.agenda=()=>{
+  const ev=list().filter(x=>x.date&&!['gasto','entrada'].includes(x.type)),day=calState.agenda.day;
+  return [calendar('agenda','Agenda',ev,k=>{$('ed').value=k}),day?box('Em '+br(day),ev.filter(x=>x.date===day).map(eventRow),null,'Nada nesse dia. A data já está no formulário acima.'):null,...baseAgenda()].filter(Boolean);
+};
+// calendário de postagem
+function postDate(x){
+  const i=el('input');i.type='date';i.value=x.post||'';i.style.width='150px';i.title='Data de postagem';i.setAttribute('aria-label','Data de postagem de '+x.title);
+  i.onchange=()=>{i.blur();save({...x,post:i.value||null});render(true)};return i;
+}
+const baseContent=VIEWS.conteudo;
+VIEWS.conteudo=()=>{
+  const vids=items.filter(x=>x.kind==='video'&&x.post).map(x=>({date:x.post,title:x.title,stage:x.stage})),day=calState.conteudo.day;
+  const late=vids.filter(v=>v.date<today()&&v.stage<4);
+  return [calendar('conteudo','Postagens',vids),
+    day?box('Em '+br(day),vids.filter(v=>v.date===day).map(v=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b',v.title),el('span',STAGES[v.stage],'small')))),null,'Nenhum vídeo nesse dia.'):null,
+    late.length?el('p','Passou da data e não foi postado: '+late.map(v=>v.title).join(', '),'down'):null,...baseContent()].filter(Boolean);
+};
+
+// pessoal e trabalho
+const AREAS=[['trabalho','Trabalho'],['pessoal','Pessoal']];
+const areaOf=x=>x.area||(x.type==='gasto'?'pessoal':'trabalho');
+let scope='tudo';
+const marea=el('select');marea.id='marea';marea.setAttribute('aria-label','Pessoal ou trabalho');
+for(const [v,n] of AREAS){const o=el('option',n);o.value=v;marea.append(o)}
+$('mk').after(marea);
+const byType=()=>{marea.value=$('mk').value==='gasto'?'pessoal':'trabalho'};byType();$('f-money').addEventListener('reset',()=>setTimeout(byType));$('mk').addEventListener('change',byType);
+const chips=el('div',null,'tools');chips.hidden=true;$('finlede').after(chips);
+for(const [v,n] of [['tudo','Tudo'],...AREAS]){const b=btn(n,()=>{scope=v;go('financas',true)},'btn');b.dataset.scope=v;chips.append(b)}
+const goArea=go;
+go=function(v,keep){
+  goArea(v,keep);
+  chips.hidden=v!=='financas'||fin==='clientes';
+  chips.querySelectorAll('button').forEach(b=>{const on=b.dataset.scope===scope;b.setAttribute('aria-pressed',on);b.style.background=on?'var(--brand)':''});
+  if(v==='financas')byType();
+};
+
+// resumo da semana
+const baseWeek=VIEWS.inicio;
+VIEWS.inicio=()=>{
+  const d=new Date();d.setDate(d.getDate()-6);const from=iso(d),inWeek=k=>k&&k>=from&&k<=today();
+  const all=list(),sum=l=>l.reduce((a,x)=>a+(x.value||0),0);
+  const inn=sum(all.filter(x=>(x.type==='entrada'&&inWeek(x.date))||(x.type==='cobranca'&&x.done&&inWeek(x.doneAt||x.date))));
+  const out=sum(all.filter(x=>x.type==='gasto'&&inWeek(x.date)));
+  const done=all.filter(x=>x.done&&inWeek(x.doneAt)).length;
+  const habits=items.filter(x=>x.kind==='habit').reduce((a,h)=>a+(h.days||[]).filter(inWeek).length,0);
+  const posted=items.filter(x=>x.kind==='video'&&x.stage===4&&inWeek(x.postedAt)).length;
+  const lines=['Entrou '+money(inn)+', saiu '+money(out)+', sobrou '+money(inn-out),'Concluídos: '+done+' · Hábitos marcados: '+habits+' · Vídeos postados: '+posted];
+  const copyWeek=btn('Copiar resumo',()=>navigator.clipboard.writeText('Minha semana ('+br(from)+' a '+br(today())+')\n'+lines.join('\n')).then(()=>copyWeek.textContent='Copiado',()=>copyWeek.textContent='Não copiou'),'btn');
+  return [...baseWeek(),add(el('div',null,'card accent'),el('h2','Resumo dos últimos 7 dias'),...lines.map(t=>el('p',t,'small')),copyWeek)];
+};
+
+// senha para abrir: tranca a tela (não criptografa os arquivos)
+const hash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const stored=()=>{try{return JSON.parse(localStorage.getItem('senha'))}catch(e){return null}};
+function lock(){
+  if(!stored()||$('lock'))return;
+  const cover=el('div');cover.id='lock';const f=el('form'),i=el('input'),msg=el('p','','small');i.type='password';i.required=true;i.setAttribute('aria-label','Senha');i.placeholder='Senha';
+  add(f,el('h2','Painel trancado'),i,el('button','Entrar','go'),msg,el('p','Esqueceu? Digite o código de recuperação.','small'));cover.append(f);
+  const others=[...document.body.children].filter(e=>e.tagName!=='SCRIPT');others.forEach(e=>e.inert=true);
+  f.onsubmit=async e=>{e.preventDefault();const s=stored(),h=await hash(s.salt+i.value.trim());
+    if(h!==s.pass&&h!==s.code){msg.textContent='Senha errada.';i.value='';return}
+    if(h===s.code){localStorage.removeItem('senha');$('msg').textContent='Senha removida. Crie outra no menu.'}
+    others.forEach(e=>e.inert=false);cover.remove()};
+  document.body.append(cover);i.focus();
+}
+function passwordMenu(){
+  if(stored())return modal('Senha',[['act','O que fazer','select','lock',[['lock','Trancar agora'],['off','Tirar a senha']]],['old','Senha atual (para tirar)','password','']],async o=>{
+    if(o.act==='lock')return lock();
+    const s=stored();if(await hash(s.salt+o.old)===s.pass){localStorage.removeItem('senha');$('msg').textContent='Senha removida.'}else $('msg').textContent='Senha atual errada.'});
+  modal('Criar senha',[['a','Senha (4 ou mais caracteres)','password',''],['b','Repita a senha','password','']],async o=>{
+    if(o.a.length<4||o.a!==o.b){$('msg').textContent='A senha precisa ter 4 ou mais caracteres e ser igual nos dois campos.';return}
+    const rand=()=>[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase(),salt=rand(),code=rand();
+    localStorage.setItem('senha',JSON.stringify({salt,pass:await hash(salt+o.a),code:await hash(salt+code)}));
+    const d=el('dialog');add(d,el('h2','Anote o código de recuperação'),el('p',code,'big'),el('p','Se esquecer a senha, digite este código no lugar dela. Ele só aparece agora.','small'),add(el('div',null,'row'),btn('Anotei',()=>d.close(),'go')));d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+  });
+}
+$('side').append(btn('Senha',passwordMenu,'btn extra'));
+lock();
 
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
