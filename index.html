@@ -895,8 +895,8 @@ const goParc=go;
 go=function(v,keep){goParc(v,keep);hint.hidden=$('f-money').hidden||v!=='financas'};
 
 // ---- hábitos em calendário do mês ----
-document.head.append(el('style',`.habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.habits>.card{margin:0}
-.hcal button{min-height:0;aspect-ratio:1;display:grid;place-items:center;padding:0;text-align:center;font-size:13px}
+document.head.append(el('style',`.habits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.habits>.card{margin:0}
+.hcal button{min-height:0;height:52px;display:grid;place-items:center;padding:0;text-align:center;font-size:13px}
 .hcal button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:var(--brand-ink)}.hcal button.hj{border-color:var(--ink);font-weight:600}.hcal button:disabled{opacity:.75;cursor:default}.cal button.fora{opacity:.35}.habits .calhead{margin-top:10px}.habits .calhead h2{font-size:15px}`));
 let habitMonth=today().slice(0,7);
 VIEWS.habitos=()=>{
@@ -926,6 +926,7 @@ const refreshBtn=btn('↻ Atualizar',()=>{
   $('msg').textContent='Procurando atualização…';window.open('https://meupainel.invalid/atualizar');
 },'btn');refreshBtn.id='refresh';
 $('me').after(refreshBtn);
+new MutationObserver(()=>{const t=$('msg').textContent;if(/mais nova|Painel atualizado/.test(t))setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},4000)}).observe($('msg'),{childList:true,characterData:true,subtree:true});
 
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
