@@ -197,7 +197,7 @@ function drop(id){
   items=items.filter(x=>x.id!==id);persist();render();
 }
 const create=o=>save({id:uid(),created:Date.now(),done:false,...o}).catch(()=>{});
-const trash=it=>btn(armed===it.id?'Apagar mesmo?':'×',()=>{if(armed===it.id){armed=null;drop(it.id)}else{armed=it.id;render(true)}},'x');
+const trash=it=>{const e=btn('✎',()=>edit(it),'x');e.setAttribute('aria-label','Editar');const x=btn(armed===it.id?'Apagar mesmo?':'×',()=>{if(armed===it.id){armed=null;drop(it.id)}else{armed=it.id;render(true)}},'x');x.setAttribute('aria-label','Apagar');return add(el('span',null,'acts'),e,x)};
 
 const list=()=>items.filter(x=>x.kind==='item');
 const byDate=(a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.time||'').localeCompare(b.time||'')||a.created-b.created;
@@ -217,7 +217,7 @@ function box(title,rows,color,empty){
   add(c,el('h2',title),...rows);if(!rows.length)c.append(el('p',empty||'Nada aqui.','empty'));return c;
 }
 function tile(n,label){return add(el('div',null,'card accent'),el('div',n,'big'),el('div',label,'small'))}
-function copy(it){
+function copyBtn(it){
   const b=btn('Copiar cobrança',()=>navigator.clipboard.writeText('Oi! Tudo bem? Passando para lembrar do pagamento'+(it.value!=null?' de '+money(it.value):'')+' ('+it.title+'). Pode me confirmar quando fizer? Obrigado!').then(()=>b.textContent='Copiado',()=>b.textContent='Não copiou'),'btn');return b;
 }
 function week(h){
@@ -346,7 +346,8 @@ function finance(){
     return card('','Para onde foi o dinheiro',ring,...rows.map(([c,v],i)=>{const dot=el('span','● ');dot.style.color=SHADES[i%7];return add(el('div',null,'share'),add(el('span'),dot,document.createTextNode(c)),el('span',money(v)+' · '+Math.round(v/total*100)+'%'))}))};
   const flow=()=>card('','Fluxo de caixa',el('div',money(balance[11]),'big'),el('div','saldo acumulado','small'),area(balance,'flow'),el('div',monthName(months[0])+' a '+monthName(months[11]),'small'));
 
-  if(fin==='transacoes')return [card('','Todas as transações',...(all.length?all.map(txRow):[el('p','Nenhuma transação ainda.','empty')]))];
+  if(fin==='transacoes')return transactions(all,txRow,card);
+  if(fin==='clientes')return clientsView(all);
   if(fin==='receber'){const open=all.filter(x=>x.type==='cobranca'&&!x.done);
     return [add(el('div',null,'grid'),tile(money(sum(open)),'falta receber'),tile(money(sum(open.filter(x=>x.date&&x.date<today()))),'atrasado')),box('Cobranças',all.filter(x=>x.type==='cobranca').map(x=>line(x,x.done?null:copy(x))))]}
   if(fin==='relatorios'){
@@ -406,7 +407,7 @@ onAdd('f-event',()=>({kind:'item',type:'reuniao',title:val('et'),date:val('ed'),
 onAdd('f-habit',()=>({kind:'habit',title:val('ht'),days:[]}));
 onAdd('fv',()=>({kind:'video',title:val('vt'),stage:0}));
 onAdd('fp',()=>({kind:'prompt',title:val('pt'),tool:val('pf'),text:val('px')}));
-onAdd('f-money',()=>({kind:'item',type:val('mk'),title:val('mt'),value:Number(val('mv')),date:val('md')||today(),cat:val('mk')==='gasto'?val('mcat'):null}));
+onAdd('f-money',addMoney);
 onAdd('f-goal',()=>({kind:'goal',title:val('gt'),target:Number(val('gn')),year:Number(val('gy')),cur:0}));
 
 const clean=r=>({type:TYPES[r.type]?r.type:'tarefa',title:String(r.title||'').slice(0,300),
@@ -469,6 +470,164 @@ $('import').onchange=async e=>{
     $('msg').textContent='Backup restaurado.';
   }catch(err){$('msg').textContent='Esse arquivo não é um backup do painel.'}
 };
+// ---- melhorias: editar, repetir, filtrar, avisos, clientes, WhatsApp, planilha, logo, guia ----
+const NEWSHELL=navigator.userAgent.includes('Casca2');
+const style=el('style',`.acts{display:inline-flex;gap:2px;align-items:center;flex:none}.line{flex-wrap:wrap}.line .txt{min-width:140px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tools{align-items:center}.tools input{width:auto}.tools input[type=search],.tools input[type=text]{flex:1;min-width:160px}
+dialog{background:#141010;color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(420px,92vw);padding:18px}dialog::backdrop{background:rgba(0,0,0,.75)}
+dialog label{display:block;font-size:13px;color:var(--mute);margin-top:10px}dialog input,dialog select,dialog textarea{display:block;width:100%;margin-top:4px}dialog .row{margin-top:14px}
+#logo{display:block;max-width:96px;max-height:64px;margin:0 10px 8px;border-radius:10px}.alert{border-color:var(--brand);margin-bottom:12px}
+#side .extra{display:block;margin-bottom:6px;text-align:center;cursor:pointer}.check-l{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.check-l input{width:auto}`);
+document.head.append(style);
+const clients=()=>items.filter(x=>x.kind==='client').sort((a,b)=>a.name.localeCompare(b.name));
+const words=t=>' '+String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).join(' ').trim()+' ';
+const isOf=(x,c)=>x.client?x.client===c.id:words(x.title).includes(words(c.name));
+
+function modal(title,fields,done){
+  const d=el('dialog'),f=el('form'),get={};add(f,el('h2',title));
+  for(const [key,label,type,value,options] of fields){
+    const i=el(type==='select'?'select':type==='textarea'?'textarea':'input');
+    if(type==='select')for(const [v,n] of options){const o=el('option',n);o.value=v;i.append(o)}
+    else if(type!=='textarea')i.type=type;
+    if(type==='number'){i.step='0.01';i.min=0}if(type==='textarea')i.rows=5;
+    i.value=value??'';if(key==='title'||key==='name')i.required=true;get[key]=i;add(f,add(el('label',label),i));
+  }
+  const ok=el('button','Salvar','go');add(f,add(el('div',null,'row'),ok,btn('Cancelar',()=>d.close(),'btn')));
+  f.onsubmit=e=>{e.preventDefault();const out={};for(const k in get)out[k]=get[k].value.trim();d.close();done(out)};
+  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.showModal();
+}
+// 1. editar qualquer anotação
+function edit(it){
+  const num=v=>v===''?null:Number(v);let f;
+  if(it.kind==='item'){
+    f=[['title','Descrição','text',it.title],['type','Tipo','select',it.type,Object.entries(TYPES)],['date','Data','date',it.date],['time','Hora','time',it.time],['value','Valor em R$','number',it.value],
+      ['cat','Categoria do gasto','select',it.cat||costOf(it.title),COSTS.map(c=>[c,c])],['client','Cliente','select',it.client||'',[['','Nenhum'],...clients().map(c=>[c.id,c.name])]]];
+  }else if(it.kind==='client')f=[['name','Nome','text',it.name],['phone','WhatsApp com DDD','tel',it.phone]];
+  else if(it.kind==='prompt')f=[['title','Nome','text',it.title],['tool','Ferramenta','text',it.tool],['text','Prompt','textarea',it.text]];
+  else if(it.kind==='goal')f=[['title','Meta','text',it.title],['target','Chegar em','number',it.target],['year','Ano','number',it.year]];
+  else if(it.kind==='rule')f=[['title','Descrição','text',it.title],['value','Valor em R$','number',it.value],['day','Dia do mês','number',it.day]];
+  else f=[['title','Nome','text',it.title]];
+  modal('Editar',f,o=>{
+    const n={...it,...o};
+    if(it.kind==='item'){n.date=o.date||null;n.time=o.time||null;n.value=num(o.value);n.cat=o.type==='gasto'?o.cat:null;n.client=o.client||null}
+    if(it.kind==='goal'){n.target=Number(o.target)||it.target;n.year=Number(o.year)||it.year}
+    if(it.kind==='rule'){n.value=Number(o.value)||it.value;n.day=Math.min(31,Math.max(1,Math.round(Number(o.day))||it.day))}
+    save(n);
+  });
+}
+
+// 2. contas que repetem todo mês
+const nextMonth=k=>{const [y,m]=k.split('-').map(Number);return iso(new Date(y,m,1)).slice(0,7)};
+const dayIn=(k,day)=>{const [y,m]=k.split('-').map(Number);return k+'-'+pad(Math.min(day,new Date(y,m,0).getDate()))};
+let running=false;
+function runRules(){
+  if(running)return;running=true;
+  const soon=new Date();soon.setDate(soon.getDate()+7);
+  for(const r of items.filter(x=>x.kind==='rule')){
+    let k=r.next,n=0;const limit=r.type==='cobranca'?iso(soon):today();
+    while(dayIn(k,r.day)<=limit&&n<24){
+      const id=r.id+'-'+k;
+      if(!items.some(x=>x.id===id))save({id,created:Date.now()+n,kind:'item',done:false,type:r.type,title:r.title,value:r.value,cat:r.cat,client:r.client||null,date:dayIn(k,r.day)}).catch(()=>{});
+      k=nextMonth(k);n++;
+    }
+    if(k!==r.next)save({...r,next:k}).catch(()=>{});
+  }
+  running=false;
+}
+const baseRender=render;
+render=function(force){if(ready)runRules();baseRender(force)};
+
+// campos novos do formulário de dinheiro
+const mclient=el('select');mclient.id='mclient';mclient.setAttribute('aria-label','Cliente');
+const mrep=el('input');mrep.type='checkbox';mrep.id='mrep';
+$('f-money').querySelector('.go').before(mclient,add(el('label',null,'check-l'),mrep,document.createTextNode('Repete todo mês')));
+function fillClients(){const v=mclient.value;mclient.replaceChildren(...[['','Sem cliente'],...clients().map(c=>[c.id,c.name])].map(([id,n])=>{const o=el('option',n);o.value=id;return o}));mclient.value=clients().some(c=>c.id===v)?v:'';mclient.hidden=$('mk').value==='gasto'||!clients().length}
+function addMoney(){
+  const type=val('mk'),o={kind:'item',type,title:val('mt'),value:Number(val('mv')),date:val('md')||today(),cat:type==='gasto'?val('mcat'):null,client:type==='gasto'?null:mclient.value||null};
+  if(mrep.checked)create({kind:'rule',type,title:o.title,value:o.value,cat:o.cat,client:o.client,day:Number(o.date.slice(8)),next:nextMonth(o.date.slice(0,7))});
+  return o;
+}
+$('mk').addEventListener('change',fillClients);
+
+// 3. busca e filtro por mês; 8. planilha; 6. clientes
+const tools=(...kids)=>{const t=add(el('div',null,'tools'),...kids);t.hidden=true;$('l-financas').before(t);return t};
+const field=(type,label)=>{const i=el('input');i.type=type;i.setAttribute('aria-label',label);i.title=label;return i};
+const q=field('search','Buscar');q.placeholder='Buscar por nome';const qm=field('month','Mês');
+q.oninput=qm.oninput=()=>render(true);
+const tSearch=tools(q,qm,btn('Limpar',()=>{q.value='';qm.value='';render(true)},'btn'));
+function transactions(all,txRow,card){
+  const hit=all.filter(x=>(!qm.value||(x.date||'').startsWith(qm.value))&&words(x.title+' '+(x.cat||'')).includes(words(q.value).trim()));
+  const total=t=>hit.filter(t).reduce((a,x)=>a+x.value,0),rules=items.filter(x=>x.kind==='rule');
+  return [card('','Transações',...(hit.length?[el('p','Entrou '+money(total(x=>x.type==='entrada'||(x.type==='cobranca'&&x.done)))+' · Saiu '+money(total(x=>x.type==='gasto')),'small'),...hit.map(txRow)]:[el('p','Nada encontrado.','empty')])),
+    rules.length?card('','Repetem todo mês',...rules.map(r=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b',r.title),el('span','todo dia '+r.day+' · '+money(r.value)+' · '+TYPES[r.type],'small')),trash(r)))):null].filter(Boolean);
+}
+const from=field('month','De'),to=field('month','Até');from.value=today().slice(0,4)+'-01';to.value=today().slice(0,7);
+const tSheet=tools(el('span','Planilha de','small'),from,el('span','até','small'),to,btn('Baixar planilha',()=>{
+  const cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const rows=list().filter(x=>['gasto','entrada','cobranca'].includes(x.type)&&x.value!=null&&(x.date||'').slice(0,7)>=from.value&&(x.date||'').slice(0,7)<=to.value).sort(byDate);
+  if(!rows.length){$('msg').textContent='Não há lançamentos nesse período.';return}
+  $('msg').textContent='';
+  const lines=[['Data','Tipo','Descrição','Categoria','Valor','Situação'],...rows.map(x=>[br(x.date),TYPES[x.type],x.title,x.cat||'',x.value.toFixed(2).replace('.',','),x.type==='cobranca'?(x.done?'recebido':'em aberto'):''])];
+  const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(l=>l.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='financas-'+from.value+'-a-'+to.value+'.csv';a.click();
+},'go'));
+const cn=field('text','Nome do cliente');cn.placeholder='Nome do cliente';cn.maxLength=80;const cp=field('tel','WhatsApp com DDD');cp.placeholder='WhatsApp com DDD';
+const tClient=tools(cn,cp,btn('Adicionar cliente',()=>{const name=cn.value.trim();if(!name){cn.focus();return}create({kind:'client',name,phone:cp.value.trim()});cn.value='';cp.value=''},'go'));
+function clientsView(all){
+  const cs=clients();if(!cs.length)return [el('p','Cadastre o primeiro cliente acima.','empty')];
+  return cs.map(c=>{const mine=all.filter(x=>x.type!=='gasto'&&isOf(x,c)),open=mine.filter(x=>x.type==='cobranca'&&!x.done),sum=l=>l.reduce((a,x)=>a+x.value,0);
+    return add(el('div',null,'card accent'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',c.name),el('span',(c.phone||'sem WhatsApp')+' · deve '+money(sum(open))+' · já pagou '+money(sum(mine)-sum(open)),'small')),open.length?whats(open[0],sum(open)):null,trash(c)),
+      ...open.map(x=>line(x)))});
+}
+
+// 7. cobrança pelo WhatsApp
+function whats(it,total){
+  const c=clients().find(c=>isOf(it,c)),value=total??it.value;
+  const text='Oi'+(c?', '+c.name:'')+'! Tudo bem? Passando para lembrar do pagamento'+(value!=null?' de '+money(value):'')+(total==null?' ('+it.title+')':'')+'. Pode me confirmar quando fizer? Obrigado!';
+  const b=btn('WhatsApp',()=>{
+    let n=(c?.phone||'').replace(/\D/g,'');if(n.length===10||n.length===11)n='55'+n;
+    const w=window.open('https://wa.me/'+n+'?text='+encodeURIComponent(text),'_blank');
+    if(!w&&!NEWSHELL)navigator.clipboard.writeText(text).then(()=>b.textContent='Mensagem copiada',()=>b.textContent='Não abriu');
+  },'btn');return b;
+}
+function copy(it){return add(el('span',null,'acts'),whats(it),copyBtn(it))}
+
+// 5. aviso de vencimento
+const baseHome=VIEWS.inicio;
+VIEWS.inicio=()=>{
+  const open=list().filter(x=>!x.done&&x.date&&!['gasto','entrada'].includes(x.type)),lates=open.filter(x=>x.date<today()),now=open.filter(x=>x.date===today());
+  if(!lates.length&&!now.length)return baseHome();
+  const owed=[...lates,...now].filter(x=>x.type==='cobranca').reduce((a,x)=>a+(x.value||0),0);
+  const text=[lates.length?lates.length+(lates.length>1?' atrasados':' atrasado'):'',now.length?now.length+' para hoje':''].filter(Boolean).join(' e ');
+  return [add(el('div',null,'card alert'),el('h2','Atenção: '+text),el('p',[...lates,...now].slice(0,4).map(x=>x.title).join(' · ')+(owed?' · a receber '+money(owed):''),'small')),...baseHome()];
+};
+
+// 9. sua logo
+const logo=el('img');logo.id='logo';logo.alt='Sua logo';$('side').prepend(logo);
+const pick=field('file','Escolher logo');pick.accept='image/png,image/jpeg,image/webp';pick.id='logofile';pick.hidden=true;
+function showLogo(){const s=localStorage.getItem('logo');logo.hidden=!s;if(s)logo.src=s}
+pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f)return;const i=new Image(),u=URL.createObjectURL(f);
+  i.onload=()=>{const k=Math.min(1,192/Math.max(i.width,i.height)),c=el('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);localStorage.setItem('logo',c.toDataURL('image/png'));showLogo();URL.revokeObjectURL(u)};
+  i.onerror=()=>{$('msg').textContent='Não consegui abrir essa imagem.'};i.src=u};
+const logoBtn=el('label','Sua logo','btn extra');logoBtn.htmlFor='logofile';
+// 10. guia do primeiro uso
+function guide(){
+  const d=el('dialog');add(d,el('h2','Como começar'),el('p','1. No Início, escreva uma frase, como "cobrar o Pedro 200 sexta".'),el('p','2. Em Finanças, anote o que entrou e saiu. Marque "Repete todo mês" no que for fixo.'),el('p','3. Em Finanças, Clientes, cadastre o WhatsApp para cobrar com um toque.'),
+    el('p',NEWSHELL?'Seus dados ficam neste computador. Uma cópia é salva sozinha em Documentos, na pasta MeuPainel-backups.':'Seus dados não são compartilhados com outras pessoas.','small'),add(el('div',null,'row'),btn('Entendi',()=>d.close(),'go')));
+  d.onclose=()=>{localStorage.setItem('guia','1');d.remove()};document.body.append(d);d.showModal();
+}
+$('side').append(logoBtn,pick,btn('Como usar',guide,'btn extra'));
+showLogo();
+const cb=btn('Clientes',()=>{fin='clientes';go('financas',true)});cb.dataset.fin='clientes';$('sub').insertBefore(cb,$('sub').lastElementChild);
+LEDES.clientes='Quem deve e quem já pagou.';
+const baseGo=go;
+go=function(v,keep){
+  baseGo(v,keep);
+  const f=v==='financas'?fin:'';
+  tSearch.hidden=f!=='transacoes';tSheet.hidden=f!=='relatorios';tClient.hidden=f!=='clientes';
+  if(f)fillClients();
+};
+if(!localStorage.getItem('guia'))guide();
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
