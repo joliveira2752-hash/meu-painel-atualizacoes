@@ -317,6 +317,7 @@ function streak(){
 }
 const NS='http://www.w3.org/2000/svg';
 const WEEK=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const monthGrid=(y,m)=>{const first=new Date(y,m-1,1).getDay(),size=Math.ceil((first+new Date(y,m,0).getDate())/7)*7;return [...Array(size)].map((_,i)=>new Date(y,m-1,1-first+i))};
 const thisWeek=()=>WEEK.map((_,i)=>{const d=new Date();d.setDate(d.getDate()-d.getDay()+i);return d});
 function area(values,cls){
   const g=document.createElementNS(NS,'svg');g.setAttribute('viewBox','0 0 100 40');g.setAttribute('preserveAspectRatio','none');g.setAttribute('aria-hidden','true');if(cls)g.setAttribute('class',cls);
@@ -650,10 +651,9 @@ function calendar(key,title,events,onDay){
   const st=calState[key],[y,m]=st.m.split('-').map(Number);
   const move=n=>{st.m=iso(new Date(y,m-1+n,1)).slice(0,7);st.day='';render(true)};
   const grid=el('div',null,'cal');for(const w of WEEK)grid.append(el('span',w));
-  for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
-  for(let d=1;d<=new Date(y,m,0).getDate();d++){
-    const k=st.m+'-'+pad(d),ev=events.filter(e=>e.date===k);
-    const b=btn('',()=>{st.day=st.day===k?'':k;if(st.day&&onDay)onDay(k);render(true)},k===today()?'hj':'');
+  for(const date of monthGrid(y,m)){
+    const k=iso(date),d=date.getDate(),ev=events.filter(e=>e.date===k);
+    const b=btn('',()=>{if(!k.startsWith(st.m))st.m=k.slice(0,7);st.day=st.day===k?'':k;if(st.day&&onDay)onDay(k);render(true)},(k===today()?'hj':'')+(k.startsWith(st.m)?'':' fora'));
     b.append(el('b',String(d)),...ev.slice(0,2).map(e=>el('em',e.title)),ev.length?el('i'):'');
     b.setAttribute('aria-pressed',st.day===k);b.setAttribute('aria-label',br(k)+(ev.length?': '+ev.map(e=>e.title).join(', '):''));grid.append(b);
   }
@@ -897,27 +897,26 @@ go=function(v,keep){goParc(v,keep);hint.hidden=$('f-money').hidden||v!=='financa
 // ---- hábitos em calendário do mês ----
 document.head.append(el('style',`.habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.habits>.card{margin:0}
 .hcal button{min-height:0;aspect-ratio:1;display:grid;place-items:center;padding:0;text-align:center;font-size:13px}
-.hcal button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:var(--brand-ink)}.hcal button.hj{border-color:var(--ink);font-weight:600}.hcal button:disabled{opacity:.3;cursor:default}`));
+.hcal button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:var(--brand-ink)}.hcal button.hj{border-color:var(--ink);font-weight:600}.hcal button:disabled{opacity:.75;cursor:default}.cal button.fora{opacity:.35}.habits .calhead{margin-top:10px}.habits .calhead h2{font-size:15px}`));
 let habitMonth=today().slice(0,7);
 VIEWS.habitos=()=>{
   const hs=items.filter(x=>x.kind==='habit').sort((a,b)=>a.created-b.created);
   if(!hs.length)return [el('p','Comece com um hábito só.','empty')];
   const [y,m]=habitMonth.split('-').map(Number),name=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   const move=n=>{habitMonth=iso(new Date(y,m-1+n,1)).slice(0,7);render(true)};
-  const head=add(el('div',null,'calhead'),btn('‹',()=>move(-1),'btn'),el('h2',name[0].toUpperCase()+name.slice(1)),btn('›',()=>move(1),'btn'));
+  const head=()=>add(el('div',null,'calhead'),btn('‹',()=>move(-1),'btn'),el('h2',name[0].toUpperCase()+name.slice(1)),btn('›',()=>move(1),'btn'));
   const cards=hs.map(h=>{
     const days=h.days||[],grid=el('div',null,'cal hcal');
     for(const w of WEEK)grid.append(el('span',w));
-    for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
-    for(let d=1;d<=new Date(y,m,0).getDate();d++){
-      const k=habitMonth+'-'+pad(d),on=days.includes(k);
-      const b=btn(String(d),()=>save({...h,days:(on?days.filter(x=>x!==k):[...days,k]).sort().slice(-400)}),k===today()?'hj':'');
+    for(const date of monthGrid(y,m)){
+      const k=iso(date),d=date.getDate(),on=days.includes(k);
+      const b=btn(String(d),()=>save({...h,days:(on?days.filter(x=>x!==k):[...days,k]).sort().slice(-400)}),(k===today()?'hj':'')+(k.startsWith(habitMonth)?'':' fora'));
       b.disabled=k>today();b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',h.title+' em '+br(k));grid.append(b);
     }
     const count=days.filter(k=>k.startsWith(habitMonth)).length;
-    return add(el('div',null,'card accent'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',h.title),el('span',count+(count===1?' dia':' dias')+' neste mês','small')),trash(h)),grid);
+    return add(el('div',null,'card accent'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',h.title),el('span',count+(count===1?' dia':' dias')+' neste mês','small')),trash(h)),head(),grid);
   });
-  return [head,add(el('div',null,'habits'),...cards)];
+  return [add(el('div',null,'habits'),...cards)];
 };
 
 go('inicio');
