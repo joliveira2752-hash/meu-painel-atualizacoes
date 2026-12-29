@@ -85,6 +85,17 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 .bars i{display:block;width:60%;max-width:20px;border-radius:6px 6px 2px 2px;background:linear-gradient(var(--c1),#5a070d);min-height:3px}
 @media(max-width:1000px){.dash>.card{grid-column:span 6}.dash>.hero,.dash>.wide{grid-column:1/-1}}
 @media(max-width:560px){.dash>.card{grid-column:1/-1}}
+#sub{margin:2px 0 4px 20px;border-left:1px solid var(--line);padding-left:8px}
+#sub button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:8px;color:var(--mute);font-size:14px}
+#sub button[aria-current=true]{color:#fff;background:var(--soft)}
+.dash>.q{grid-column:span 3}.dash>.full{grid-column:1/-1}.dash>.two{grid-column:span 8}
+.kpi .big{margin-top:4px}.kpi svg,.flow{display:block;width:100%;height:46px;margin-top:8px;overflow:visible}.flow{height:130px}
+.up{color:#4ade80;font-size:12.5px}.down{color:var(--late);font-size:12.5px}
+.months{gap:6px;height:170px}
+.share{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+.goal{margin-top:12px}.goal input{width:120px;padding:4px 8px;font-size:13px}
+@media(max-width:1000px){.dash>.q{grid-column:span 6}.dash>.two{grid-column:1/-1}}
+@media(max-width:560px){.dash>.q{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -93,7 +104,8 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 <button data-go="inicio">Início</button>
 <p class="kicker">Rotina</p><button data-go="tarefas">Tarefas</button><button data-go="agenda">Agenda</button><button data-go="habitos">Hábitos</button>
 <p class="kicker">Canal</p><button data-go="conteudo">Conteúdo</button><button data-go="prompts">Prompts</button>
-<p class="kicker">Dinheiro e futuro</p><button data-go="financas">Finanças</button><button data-go="metas">Metas</button>
+<p class="kicker">Dinheiro e futuro</p><button data-go="financas">Finanças</button>
+<div id="sub" hidden><button data-fin="geral">Visão geral</button><button data-fin="transacoes">Transações</button><button data-fin="receber">A receber</button><button data-fin="relatorios">Relatórios</button></div><button data-go="metas">Metas</button>
 <button id="install" class="go" hidden>Instalar no computador</button>
 <div id="streak" class="card accent"></div>
 <input id="name" maxlength="30" placeholder="Seu nome" aria-label="Seu nome">
@@ -141,8 +153,8 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 </section>
 
 <section id="v-financas" hidden>
-<h1>Finanças</h1><p class="lede">O que entrou, saiu e falta receber.</p>
-<form class="add" id="f-money"><select id="mk" aria-label="Tipo"><option value="gasto">Gasto</option><option value="entrada">Entrada</option><option value="cobranca">A receber</option></select><input class="grow" id="mt" required maxlength="200" placeholder="Descrição" aria-label="Descrição"><input id="mv" type="number" min="0" step="0.01" required placeholder="Valor em R$" aria-label="Valor"><input id="md" type="date" aria-label="Data"><button class="go">Adicionar</button></form>
+<h1>Finanças</h1><p class="lede" id="finlede"></p>
+<form class="add" id="f-money"><select id="mk" aria-label="Tipo"><option value="gasto">Gasto</option><option value="entrada">Entrada</option><option value="cobranca">A receber</option></select><select id="mcat" aria-label="Categoria do gasto"></select><input class="grow" id="mt" required maxlength="200" placeholder="Descrição" aria-label="Descrição"><input id="mv" type="number" min="0" step="0.01" required placeholder="Valor em R$" aria-label="Valor"><input id="md" type="date" aria-label="Data"><button class="go">Adicionar</button></form>
 <div id="l-financas"></div>
 </section>
 
@@ -156,6 +168,10 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 <script>
 const $=i=>document.getElementById(i);
 const TYPES={tarefa:'Tarefa',atender:'Pessoas pra responder',parceria:'Parcerias',ideia:'Ideias soltas',arquivo:'Arquivos e links',reuniao:'Agenda',cobranca:'A receber',gasto:'Gasto',entrada:'Entrada'};
+const COSTS=['Marketing','Ferramentas e IA','Alimentação','Transporte','Casa','Salários','Outros'];
+const SHADES=['#ff2d3a','#ff6b73','#c4101c','#ff9aa0','#8f0d15','#e85d04','#4a2226'];
+let fin='geral';
+const costOf=t=>{const x=t.toLowerCase();return /an[uú]ncio|marketing|tr[aá]fego/.test(x)?'Marketing':/\bia\b|assinatura|programa|internet/.test(x)?'Ferramentas e IA':/comida|almo|lanche|mercado|jantar|pizza/.test(x)?'Alimentação':/gasolina|uber|[oô]nibus|combust/.test(x)?'Transporte':/aluguel|luz|[aá]gua|casa/.test(x)?'Casa':/sal[aá]rio|ajudante|freela/.test(x)?'Salários':'Outros'};
 const CATS={tarefa:['Pessoal','var(--c4)'],atender:['Pessoas pra responder','var(--c1)'],parceria:['Parcerias','var(--c2)'],ideia:['Ideias soltas','var(--c5)'],arquivo:['Arquivos e links','var(--c3)']};
 const STAGES=['Ideia','Roteiro','Gerando','Editando','Postado'];
 const pad=n=>String(n).padStart(2,'0');
@@ -277,15 +293,7 @@ const VIEWS={
       const t=el('p',x.text,'small');t.style.whiteSpace='pre-wrap';t.style.overflowWrap='anywhere';
       return add(el('div',null,'card'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',x.title),x.tool?el('span',x.tool,'small'):null),b,trash(x)),t)}):[el('p','Salve o primeiro prompt acima.','empty')];
   },
-  financas(){
-    const m=today().slice(0,7),all=list().filter(x=>['gasto','entrada','cobranca'].includes(x.type));
-    const sum=l=>l.reduce((t,x)=>t+(x.value||0),0),month=all.filter(x=>(x.date||'').startsWith(m));
-    const inn=sum(month.filter(x=>x.type==='entrada'||(x.type==='cobranca'&&x.done))),out=sum(month.filter(x=>x.type==='gasto'));
-    return [add(el('div',null,'grid'),tile(money(inn),'entrou no mês'),tile(money(out),'saiu no mês'),tile(money(inn-out),'saldo do mês')),
-      box('A receber',all.filter(x=>x.type==='cobranca').sort(byDate).map(x=>line(x,x.done?null:copy(x))),'var(--c5)'),
-      box('Entradas',all.filter(x=>x.type==='entrada').sort(byDate).map(x=>line(x)),'var(--c1)'),
-      box('Gastos',all.filter(x=>x.type==='gasto').sort(byDate).map(x=>line(x)),'var(--c3)')];
-  },
+  financas(){return finance()},
   metas(){
     const g=items.filter(x=>x.kind==='goal'),years=[...new Set(g.map(x=>x.year))].sort();
     if(!years.length)return[el('p','Escreva a primeira meta acima.','empty')];
@@ -306,6 +314,59 @@ function streak(){
   for(let i=6;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);dots.append(add(el('span',x.toLocaleDateString('pt-BR',{weekday:'narrow'}).toUpperCase()),el('i',null,done.has(iso(x))?'on':'')))}
   $('streak').replaceChildren(el('div','Sequência','small'),add(el('div'),el('b',String(n)),el('span',n===1?' dia':' dias','small')),dots);
 }
+const NS='http://www.w3.org/2000/svg';
+function area(values,cls){
+  const g=document.createElementNS(NS,'svg');g.setAttribute('viewBox','0 0 100 40');g.setAttribute('preserveAspectRatio','none');g.setAttribute('aria-hidden','true');if(cls)g.setAttribute('class',cls);
+  const min=Math.min(0,...values),max=Math.max(1,...values),pt=values.map((v,i)=>(i*100/(values.length-1))+','+(38-(v-min)/(max-min||1)*34)).join(' ');
+  const add1=(tag,attrs)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);g.append(e)};
+  add1('polygon',{points:'0,40 '+pt+' 100,40',fill:'rgba(227,18,31,.22)'});
+  add1('polyline',{points:pt,fill:'none',stroke:'#ff2d3a','stroke-width':'2','vector-effect':'non-scaling-stroke'});
+  return g;
+}
+function finance(){
+  const all=list().filter(x=>['gasto','entrada','cobranca'].includes(x.type)&&x.value!=null).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+  const isIn=x=>x.type==='entrada'||(x.type==='cobranca'&&x.done),sum=l=>l.reduce((t,x)=>t+(x.value||0),0);
+  const inOf=k=>sum(all.filter(x=>isIn(x)&&(x.date||'').startsWith(k))),outOf=k=>sum(all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(k)));
+  const d=new Date(),months=[...Array(12)].map((_,i)=>new Date(d.getFullYear(),d.getMonth()-11+i,1)),keys=months.map(x=>iso(x).slice(0,7));
+  const ins=keys.map(inOf),outs=keys.map(outOf),net=ins.map((v,i)=>v-outs[i]);
+  let acc=sum(all.filter(x=>isIn(x)&&(x.date||'').slice(0,7)<keys[0]))-sum(all.filter(x=>x.type==='gasto'&&(x.date||'').slice(0,7)<keys[0]));
+  const balance=net.map(v=>acc+=v),m=keys[11],monthName=x=>x.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+  const delta=(v,good)=>{const now=v[11],before=v[10];if(!before)return el('div','sem mês anterior para comparar','small');const pc=Math.round((now-before)/Math.abs(before)*100);if(!pc)return el('div','igual ao mês passado','small');return el('div',(pc>=0?'↑ ':'↓ ')+Math.abs(pc)+'% sobre o mês passado',(pc>=0)===good?'up':'down')};
+  const kpi=(title,v,series,good)=>add(el('div',null,'card accent q kpi'),el('div',title,'small'),el('div',money(v),'big'),delta(series,good),area(series.slice(-8)));
+
+  const txRow=x=>{const r=line(x,x.type==='cobranca'&&!x.done?copy(x):el('b',(x.type==='gasto'?'- ':'+ ')+money(x.value),x.type==='gasto'?'down':'up'));const info=r.querySelector('.txt .small');if(info&&x.type==='gasto')info.textContent+=' · '+(x.cat||costOf(x.title||''));return r};
+  const card=(cls,title,...kids)=>add(el('div',null,'card accent '+cls),el('h2',title),...kids);
+
+  const revenue=()=>{const max=Math.max(1,...ins),bars=el('div',null,'bars months');months.forEach((x,i)=>{const bar=el('i');bar.style.height=(ins[i]/max*82)+'%';const c=add(el('div'),bar,el('span',monthName(x)));c.title=monthName(x)+': '+money(ins[i]);bars.append(c)});
+    return card('two','Receita dos últimos 12 meses',el('div',money(sum(all.filter(x=>isIn(x)&&(x.date||'').slice(0,7)>=keys[0]&&(x.date||'').slice(0,7)<=m))),'big'),bars)};
+  const breakdown=()=>{const tot={};all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(m)).forEach(x=>{const c=COSTS.includes(x.cat)?x.cat:costOf(x.title||'');tot[c]=(tot[c]||0)+x.value});
+    const rows=Object.entries(tot).sort((a,b)=>b[1]-a[1]),total=sum(all.filter(x=>x.type==='gasto'&&(x.date||'').startsWith(m)));
+    let at=0;const stops=rows.map(([,v],i)=>{const from=at;at+=v/total*100;return SHADES[i%7]+' '+from+'% '+at+'%'});
+    const ring=add(el('div',null,'ring donut'),add(el('div'),el('b',money(total)),el('span','no mês','small')));ring.style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#2a1b1d';
+    return card('','Para onde foi o dinheiro',ring,...rows.map(([c,v],i)=>{const dot=el('span','● ');dot.style.color=SHADES[i%7];return add(el('div',null,'share'),add(el('span'),dot,document.createTextNode(c)),el('span',money(v)+' · '+Math.round(v/total*100)+'%'))}))};
+  const flow=()=>card('','Fluxo de caixa',el('div',money(balance[11]),'big'),el('div','saldo acumulado','small'),area(balance,'flow'),el('div',monthName(months[0])+' a '+monthName(months[11]),'small'));
+
+  if(fin==='transacoes')return [card('','Todas as transações',...(all.length?all.map(txRow):[el('p','Nenhuma transação ainda.','empty')]))];
+  if(fin==='receber'){const open=all.filter(x=>x.type==='cobranca'&&!x.done);
+    return [add(el('div',null,'grid'),tile(money(sum(open)),'falta receber'),tile(money(sum(open.filter(x=>x.date&&x.date<today()))),'atrasado')),box('Cobranças',all.filter(x=>x.type==='cobranca').map(x=>line(x,x.done?null:copy(x))))]}
+  if(fin==='relatorios'){
+    const table=months.map((x,i)=>add(el('div',null,'share'),el('span',x.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})),el('span','entrou '+money(ins[i])+' · saiu '+money(outs[i])+' · sobrou '+money(net[i])))).reverse();
+    return [add(el('div',null,'dash'),breakdown(),card('two','Mês a mês',...table))];
+  }
+  const b0=items.find(x=>x.kind==='budget')||{id:'orcamento',kind:'budget',created:0};
+  const goal=(title,field,now)=>{const target=b0[field]||0,n=el('input');n.type='number';n.min=0;n.value=target||'';n.placeholder='definir';n.setAttribute('aria-label',title);n.onchange=()=>save({...b0,[field]:Number(n.value)||0});
+    const pc=target?Math.max(0,Math.min(100,Math.round(now/target*100))):0,bar=el('div',null,'bar'),fill=el('i');fill.style.width=pc+'%';fill.style.background='var(--c1)';bar.append(fill);
+    return add(el('div',null,'goal'),add(el('div',null,'row'),el('span',title),n),bar,el('div',money(now)+(target?' de '+money(target)+' · '+pc+'%':''),'small'))};
+  const best=ins[11]-outs[11];
+  const tip=!all.length?'Anote a primeira entrada ou gasto para os gráficos aparecerem.':best<0?'Neste mês saiu '+money(-best)+' a mais do que entrou. Vale olhar a maior categoria de gasto.':'Neste mês sobraram '+money(best)+'.';
+  const newBtn=btn('+ Nova transação',()=>{fin='transacoes';go('financas',true);$('mt').focus()},'go');newBtn.style.marginBottom='12px';
+  return [newBtn,
+    add(el('div',null,'dash'),kpi('Saldo total',balance[11],balance,true),kpi('Entradas do mês',ins[11],ins,true),kpi('Despesas do mês',outs[11],outs,false),kpi('Lucro do mês',best,net,true)),
+    add(el('div',null,'dash'),revenue(),breakdown()),
+    add(el('div',null,'dash'),card('','Últimas transações',...(all.length?all.slice(0,5).map(txRow):[el('p','Nada ainda.','empty')])),flow(),
+      card('','Metas do mês',goal('Meta de receita','meta',ins[11]),goal('Limite de gastos','limite',outs[11]),goal('Meta de lucro','lucro',Math.max(0,best)))),
+    add(el('div',null,'card accent'),el('h2','Resumo do mês'),el('p',tip,'small'))];
+}
 function render(force){
   if(!ready)return;
   const host=$('l-'+view),f=document.activeElement;
@@ -314,13 +375,23 @@ function render(force){
 }
 const ICONS={inicio:'M3 11l9-8 9 8M5 10v10h14V10',tarefas:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',habitos:'M13 3L5 14h6l-1 7 9-12h-6z',conteudo:'M4 5h16v14H4zM10 9l5 3-5 3z',prompts:'M4 5h16v11H9l-5 4zM8 10h8',financas:'M12 3v18M17 7H9.5a2.5 2.5 0 000 5h5a2.5 2.5 0 010 5H6',metas:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z'};
 document.querySelectorAll('[data-go]').forEach(b=>{const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');g.setAttribute('viewBox','0 0 24 24');g.setAttribute('aria-hidden','true');p.setAttribute('d',ICONS[b.dataset.go]);g.append(p);b.prepend(g)});
-function go(v){
+const LEDES={geral:'Como está o seu dinheiro.',transacoes:'Tudo o que entrou e saiu.',receber:'Quem ainda te deve.',relatorios:'Mês a mês e por categoria.'};
+function go(v,keepFin){
+  if(v==='financas'&&!keepFin)fin='geral';
+  $('sub').hidden=v!=='financas';
+  if(v==='financas'){
+    document.querySelectorAll('[data-fin]').forEach(b=>b.setAttribute('aria-current',b.dataset.fin===fin));
+    $('finlede').textContent=LEDES[fin];$('f-money').hidden=fin!=='transacoes'&&fin!=='receber';if(fin==='receber')$('mk').value='cobranca';else if(fin==='transacoes')$('mk').value='gasto';$('mcat').hidden=$('mk').value!=='gasto';
+  }
   view=v;armed=null;
   for(const k in VIEWS)$('v-'+k).hidden=k!==v;
   document.querySelectorAll('[data-go]').forEach(b=>b.setAttribute('aria-current',b.dataset.go===v));
-  $('side').classList.remove('open');scrollTo(0,0);render(true);
+  if(v!=='financas'||keepFin)$('side').classList.remove('open');scrollTo(0,0);render(true);
 }
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();go(b.dataset.go)});
+document.querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{fin=b.dataset.fin;go('financas',true)});
+for(const c of COSTS){const o=el('option',c);o.value=c;$('mcat').append(o)}
+$('mk').onchange=()=>{$('mcat').hidden=$('mk').value!=='gasto'};
 $('menu').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 $('wrap').onclick=()=>$('side').classList.remove('open');
 
@@ -335,12 +406,13 @@ onAdd('f-event',()=>({kind:'item',type:'reuniao',title:val('et'),date:val('ed'),
 onAdd('f-habit',()=>({kind:'habit',title:val('ht'),days:[]}));
 onAdd('fv',()=>({kind:'video',title:val('vt'),stage:0}));
 onAdd('fp',()=>({kind:'prompt',title:val('pt'),tool:val('pf'),text:val('px')}));
-onAdd('f-money',()=>({kind:'item',type:val('mk'),title:val('mt'),value:Number(val('mv')),date:val('md')||today()}));
+onAdd('f-money',()=>({kind:'item',type:val('mk'),title:val('mt'),value:Number(val('mv')),date:val('md')||today(),cat:val('mk')==='gasto'?val('mcat'):null}));
 onAdd('f-goal',()=>({kind:'goal',title:val('gt'),target:Number(val('gn')),year:Number(val('gy')),cur:0}));
 
 const clean=r=>({type:TYPES[r.type]?r.type:'tarefa',title:String(r.title||'').slice(0,300),
   date:/^\d{4}-\d\d-\d\d$/.test(r.date)?r.date:null,time:/^\d\d:\d\d$/.test(r.time)?r.time:null,
-  value:typeof r.value==='number'&&isFinite(r.value)?r.value:null});
+  value:typeof r.value==='number'&&isFinite(r.value)?r.value:null,
+  cat:r.type==='gasto'?costOf(String(r.title||'')):null});
 // sem IA, separa pelo começo da frase
 function guess(text){
   const t=text.toLowerCase(),n=t.match(/(\d+(?:[.,]\d{1,2})?)/);
