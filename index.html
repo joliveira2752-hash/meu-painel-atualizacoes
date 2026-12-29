@@ -253,9 +253,9 @@ const VIEWS={
     const legend=add(el('div',null,'legend'),...[['entrou '+money(inn),'var(--c1)'],['saiu '+money(spent),'var(--c5)']].map(([t,c])=>{const sp=el('span'),i=el('i');i.style.setProperty('--c',c);return add(sp,i,document.createTextNode(t))}));
     const donut=ring('Dinheiro do mês',inn+spent?Math.round(inn/(inn+spent)*100):0,money(inn-spent),'saldo',legend,'donut');
     donut.querySelector('.ring').style.setProperty('--q',inn+spent?100:0);
-    const bars=el('div',null,'bars'),week7=[...Array(7)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-6+i);return x});
+    const bars=el('div',null,'bars'),week7=thisWeek();
     const counts=week7.map(x=>habits.filter(y=>(y.days||[]).includes(iso(x))).length),max=Math.max(1,...counts);
-    week7.forEach((x,i)=>{const bar=el('i');bar.style.height=(counts[i]/max*80)+'%';bars.append(add(el('div'),el('span',String(counts[i])),bar,el('span',x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.',''))))});
+    week7.forEach((x,i)=>{const bar=el('i');bar.style.height=(counts[i]/max*80)+'%';bars.append(add(el('div'),el('span',String(counts[i])),bar,el('span',WEEK[i])))});
     const g=add(el('div',null,'dash'),hero,ring('Hábitos de hoje',pct,pct+'%',did+' de '+habits.length,el('p',habits.length?'':'Crie um hábito na aba Hábitos.','empty')),donut);
     const g2=add(el('div',null,'dash'),
       add(box('Para hoje',now.map(x=>line(x,x.type==='cobranca'?copy(x):null)),null,'Nada vencendo hoje.')),
@@ -312,10 +312,12 @@ function streak(){
   if(!done.has(iso(d)))d.setDate(d.getDate()-1);
   while(done.has(iso(d))){n++;d.setDate(d.getDate()-1)}
   const dots=el('div',null,'dots');
-  for(let i=6;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);dots.append(add(el('span',x.toLocaleDateString('pt-BR',{weekday:'narrow'}).toUpperCase()),el('i',null,done.has(iso(x))?'on':'')))}
+  thisWeek().forEach((x,i)=>dots.append(add(el('span',WEEK[i]),el('i',null,done.has(iso(x))?'on':''))));
   $('streak').replaceChildren(el('div','Sequência','small'),add(el('div'),el('b',String(n)),el('span',n===1?' dia':' dias','small')),dots);
 }
 const NS='http://www.w3.org/2000/svg';
+const WEEK=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const thisWeek=()=>WEEK.map((_,i)=>{const d=new Date();d.setDate(d.getDate()-d.getDay()+i);return d});
 function area(values,cls){
   const g=document.createElementNS(NS,'svg');g.setAttribute('viewBox','0 0 100 40');g.setAttribute('preserveAspectRatio','none');g.setAttribute('aria-hidden','true');if(cls)g.setAttribute('class',cls);
   const min=Math.min(0,...values),max=Math.max(1,...values),pt=values.map((v,i)=>(i*100/(values.length-1))+','+(38-(v-min)/(max-min||1)*34)).join(' ');
@@ -647,7 +649,7 @@ const calState={agenda:{m:today().slice(0,7),day:''},conteudo:{m:today().slice(0
 function calendar(key,title,events,onDay){
   const st=calState[key],[y,m]=st.m.split('-').map(Number);
   const move=n=>{st.m=iso(new Date(y,m-1+n,1)).slice(0,7);st.day='';render(true)};
-  const grid=el('div',null,'cal');for(const w of 'DSTQQSS')grid.append(el('span',w));
+  const grid=el('div',null,'cal');for(const w of WEEK)grid.append(el('span',w));
   for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
   for(let d=1;d<=new Date(y,m,0).getDate();d++){
     const k=st.m+'-'+pad(d),ev=events.filter(e=>e.date===k);
@@ -905,7 +907,7 @@ VIEWS.habitos=()=>{
   const head=add(el('div',null,'calhead'),btn('‹',()=>move(-1),'btn'),el('h2',name[0].toUpperCase()+name.slice(1)),btn('›',()=>move(1),'btn'));
   const cards=hs.map(h=>{
     const days=h.days||[],grid=el('div',null,'cal hcal');
-    for(const w of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])grid.append(el('span',w));
+    for(const w of WEEK)grid.append(el('span',w));
     for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
     for(let d=1;d<=new Date(y,m,0).getDate();d++){
       const k=habitMonth+'-'+pad(d),on=days.includes(k);
