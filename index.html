@@ -739,11 +739,11 @@ lock();
 // ---- cada pessoa escolhe a cor do painel ----
 document.head.append(el('style',`.cores{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 8px}.cores button,.cores input{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}
 .cores button[aria-pressed=true]{border-color:#fff}.cores input{background:none;overflow:hidden}.cores input::-webkit-color-swatch-wrapper{padding:0}.cores input::-webkit-color-swatch{border:0;border-radius:50%}`));
-const PRESETS=[['Vermelho','#e3121f'],['Laranja','#f76b0a'],['Amarelo','#eab308'],['Verde','#16a34a'],['Azul','#2563eb'],['Roxo','#7c3aed'],['Rosa','#db2777']];
+const PRESETS=[['Vermelho','#e3121f'],['Laranja','#f76b0a'],['Amarelo','#eab308'],['Verde','#16a34a'],['Azul','#2563eb'],['Roxo','#8b5cf6'],['Rosa','#db2777']];
 const VARS=['--brand','--brand-ink','--c1','--c2','--c3','--c4','--c5','--soft','--rgb'];
 const mix=(a,b,p)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-p)+parseInt(b.slice(i,i+2),16)*p).toString(16).padStart(2,'0')).join('');
 const light=h=>[1,3,5].reduce((t,i,n)=>t+parseInt(h.slice(i,i+2),16)*[.299,.587,.114][n],0)/255;
-const colorNow=()=>{const c=localStorage.getItem('cor');return /^#[0-9a-f]{6}$/i.test(c)?c.toLowerCase():'#e3121f'};
+const colorNow=()=>{const c=localStorage.getItem('cor');return /^#[0-9a-f]{6}$/i.test(c)?c.toLowerCase():'#8b5cf6'};
 function paint(){
   const root=document.documentElement.style;VARS.forEach(v=>root.removeProperty(v));
   let c=colorNow();
