@@ -892,6 +892,32 @@ onAdd('f-money',()=>{
 const goParc=go;
 go=function(v,keep){goParc(v,keep);hint.hidden=$('f-money').hidden||v!=='financas'};
 
+// ---- hábitos em calendário do mês ----
+document.head.append(el('style',`.habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.habits>.card{margin:0}
+.hcal button{min-height:0;aspect-ratio:1;display:grid;place-items:center;padding:0;text-align:center;font-size:13px}
+.hcal button[aria-pressed=true]{background:var(--c1);border-color:var(--c1);color:var(--brand-ink)}.hcal button.hj{border-color:var(--ink);font-weight:600}.hcal button:disabled{opacity:.3;cursor:default}`));
+let habitMonth=today().slice(0,7);
+VIEWS.habitos=()=>{
+  const hs=items.filter(x=>x.kind==='habit').sort((a,b)=>a.created-b.created);
+  if(!hs.length)return [el('p','Comece com um hábito só.','empty')];
+  const [y,m]=habitMonth.split('-').map(Number),name=new Date(y,m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const move=n=>{habitMonth=iso(new Date(y,m-1+n,1)).slice(0,7);render(true)};
+  const head=add(el('div',null,'calhead'),btn('‹',()=>move(-1),'btn'),el('h2',name[0].toUpperCase()+name.slice(1)),btn('›',()=>move(1),'btn'));
+  const cards=hs.map(h=>{
+    const days=h.days||[],grid=el('div',null,'cal hcal');
+    for(const w of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])grid.append(el('span',w));
+    for(let i=new Date(y,m-1,1).getDay();i>0;i--)grid.append(el('span'));
+    for(let d=1;d<=new Date(y,m,0).getDate();d++){
+      const k=habitMonth+'-'+pad(d),on=days.includes(k);
+      const b=btn(String(d),()=>save({...h,days:(on?days.filter(x=>x!==k):[...days,k]).sort().slice(-400)}),k===today()?'hj':'');
+      b.disabled=k>today();b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',h.title+' em '+br(k));grid.append(b);
+    }
+    const count=days.filter(k=>k.startsWith(habitMonth)).length;
+    return add(el('div',null,'card accent'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',h.title),el('span',count+(count===1?' dia':' dias')+' neste mês','small')),trash(h)),grid);
+  });
+  return [head,add(el('div',null,'habits'),...cards)];
+};
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
