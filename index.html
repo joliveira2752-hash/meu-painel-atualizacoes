@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meu Painel</title>
-<meta name="claude:search" content="Central pessoal para organizar a vida num só painel: tarefas por categoria, agenda com contagem de dias, hábitos, metas, finanças, conteúdo e prompts. A pessoa escreve uma frase e a IA guarda no lugar certo.">
+<meta name="claude:search" content="Central pessoal para organizar a vida num só painel: tarefas por categoria, agenda com contagem de dias, hábitos, metas, finanças, conteúdo, prompts e redes sociais. A pessoa escreve uma frase e a IA guarda no lugar certo.">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* layout: menu lateral (gaveta no celular), caixa de entrada no Início, um cartão por assunto. Cores da identidade ficam todas aqui em cima */
@@ -104,7 +104,7 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 <p class="kicker">Central de comando</p><p class="me" id="me">Meu Painel</p>
 <button data-go="inicio">Início</button>
 <p class="kicker">Rotina</p><button data-go="tarefas">Tarefas</button><button data-go="agenda">Agenda</button><button data-go="habitos">Hábitos</button>
-<p class="kicker">Canal</p><button data-go="conteudo">Conteúdo</button><button data-go="prompts">Prompts</button>
+<p class="kicker">Canal</p><button data-go="conteudo">Conteúdo</button><button data-go="prompts">Prompts</button><button data-go="redes">Redes sociais</button>
 <p class="kicker">Dinheiro e futuro</p><button data-go="financas">Finanças</button>
 <div id="sub" hidden><button data-fin="geral">Visão geral</button><button data-fin="transacoes">Transações</button><button data-fin="receber">A receber</button><button data-fin="relatorios">Relatórios</button></div><button data-go="metas">Metas</button>
 <button id="install" class="go" hidden>Instalar no computador</button>
@@ -151,6 +151,11 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 <h1>Prompts</h1><p class="lede">Os que deram certo.</p>
 <form class="add" id="fp"><input id="pt" required maxlength="80" placeholder="Nome" aria-label="Nome do prompt"><input id="pf" maxlength="60" placeholder="Ferramenta" aria-label="Ferramenta"><textarea class="grow" id="px" rows="3" required maxlength="6000" placeholder="Cole o prompt" aria-label="Prompt"></textarea><button class="go">Salvar prompt</button></form>
 <div id="l-prompts"></div>
+</section>
+
+<section id="v-redes" hidden>
+<h1>Redes sociais</h1><p class="lede">Anote os seguidores de vez em quando e veja o crescimento.</p>
+<div id="l-redes"></div>
 </section>
 
 <section id="v-financas" hidden>
@@ -379,7 +384,7 @@ function render(force){
   if(!force&&f&&f.tagName==='INPUT'&&host.contains(f))return;
   host.replaceChildren(...VIEWS[view]());streak();
 }
-const ICONS={inicio:'M3 11l9-8 9 8M5 10v10h14V10',tarefas:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',habitos:'M13 3L5 14h6l-1 7 9-12h-6z',conteudo:'M4 5h16v14H4zM10 9l5 3-5 3z',prompts:'M4 5h16v11H9l-5 4zM8 10h8',financas:'M12 3v18M17 7H9.5a2.5 2.5 0 000 5h5a2.5 2.5 0 010 5H6',metas:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z'};
+const ICONS={inicio:'M3 11l9-8 9 8M5 10v10h14V10',tarefas:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',agenda:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',habitos:'M13 3L5 14h6l-1 7 9-12h-6z',conteudo:'M4 5h16v14H4zM10 9l5 3-5 3z',prompts:'M4 5h16v11H9l-5 4zM8 10h8',redes:'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',financas:'M12 3v18M17 7H9.5a2.5 2.5 0 000 5h5a2.5 2.5 0 010 5H6',metas:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z'};
 document.querySelectorAll('[data-go]').forEach(b=>{const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');g.setAttribute('viewBox','0 0 24 24');g.setAttribute('aria-hidden','true');p.setAttribute('d',ICONS[b.dataset.go]);g.append(p);b.prepend(g)});
 const LEDES={geral:'Como está o seu dinheiro.',transacoes:'Tudo o que entrou e saiu.',receber:'Quem ainda te deve.',relatorios:'Mês a mês e por categoria.'};
 function go(v,keepFin){
@@ -1041,6 +1046,72 @@ VIEWS.prompts=()=>{
 };
 const goChannel=go;
 go=function(v,keep){if(v!=='prompts')search.value='';goChannel(v,keep);promptTools.hidden=v!=='prompts'};
+
+// ---- redes sociais: seguidores, meta, link do perfil e onde cada vídeo foi postado ----
+document.head.append(el('style',`.nets{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;order:9}.nets .btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+#l-redes a.btn{color:inherit;text-decoration:none}#l-redes .row{margin-top:12px}#l-redes .habits{margin-bottom:12px}#l-redes svg{display:block;width:100%;height:56px;margin-top:10px}`));
+const NETS=[['instagram','Instagram','instagram.com','https://www.instagram.com/'],['tiktok','TikTok','tiktok.com','https://www.tiktok.com/@'],['youtube','YouTube','youtube.com','https://www.youtube.com/@'],['facebook','Facebook','facebook.com','https://www.facebook.com/']];
+const social=k=>items.find(x=>x.id==='rede-'+k)||{id:'rede-'+k,kind:'social',net:k,created:0,url:'',goal:0,log:[]};
+const count=n=>n.toLocaleString('pt-BR'),signed=n=>(n>0?'+':'')+count(n);
+// aceita @nome ou o link do perfil; devolve null se não for da rede certa
+function profileUrl([,,domain,base],text){
+  const t=text.trim();if(!t)return '';
+  if(/^@?[\p{L}\p{N}._-]{1,80}$/u.test(t)&&!t.toLowerCase().endsWith(domain))return base+encodeURIComponent(t.replace(/^@/,''));
+  try{const u=new URL(/^https?:\/\//i.test(t)?t:'https://'+t),h=u.hostname.toLowerCase();if(h!==domain&&!h.endsWith('.'+domain))return null;u.protocol='https:';return u.href}catch(e){return null}
+}
+// compara a última anotação com a de 30 dias atrás (ou a mais antiga)
+function growth(log){
+  if(log.length<2)return null;
+  const d=new Date();d.setDate(d.getDate()-30);const cut=iso(d),prev=log.slice(0,-1),base=prev.filter(x=>x.d<=cut).pop()||prev[0];
+  return {n:log[log.length-1].n-base.n,since:base.d};
+}
+function netChips(x){
+  const box_=el('div',null,'nets'),on=x.nets||[];
+  for(const [k,name] of NETS){const b=btn(name,()=>save({...x,nets:on.includes(k)?on.filter(y=>y!==k):[...on,k]}),'btn');b.setAttribute('aria-pressed',on.includes(k));b.setAttribute('aria-label','Postado no '+name+': '+x.title);box_.append(b)}
+  return box_;
+}
+const basePostDate=postDate;
+postDate=function(x){
+  if(x.stage!==4)return basePostDate(x);
+  const w=el('span');w.style.display='contents';return add(w,basePostDate(x),netChips(x));
+};
+function noteFollowers(s,name){
+  modal('Seguidores no '+name,[['n','Quantos seguidores (vazio apaga o registro desse dia)','number',''],['d','Data','date',today()]],o=>{
+    const d=o.d||today();if(d>today()){$('msg').textContent='Escolha hoje ou uma data que já passou.';return}
+    $('msg').textContent='';
+    const log=(s.log||[]).filter(x=>x.d!==d);if(o.n!=='')log.push({d,n:Math.round(Number(o.n))});
+    save({...s,log:log.sort((a,b)=>a.d.localeCompare(b.d)).slice(-400)}).catch(()=>{});
+  });
+}
+function editNet(s,net){
+  modal(net[1],[['url','@ ou link do perfil','text',s.url],['goal','Meta de seguidores','number',s.goal||'']],o=>{
+    const url=profileUrl(net,o.url);
+    if(url===null){$('msg').textContent='Esse link não parece ser do '+net[1]+'. Nada foi alterado.';return}
+    $('msg').textContent='';save({...s,url,goal:Math.round(Number(o.goal))||0}).catch(()=>{});
+  });
+}
+VIEWS.redes=()=>{
+  const month=today().slice(0,7),posted=items.filter(x=>x.kind==='video'&&x.stage===4).sort((a,b)=>(b.postedAt||b.post||'').localeCompare(a.postedAt||a.post||'')||b.created-a.created);
+  let total=0,grown=0;
+  const cards=NETS.map(net=>{
+    const [k,name]=net,s=social(k),log=s.log||[],last=log[log.length-1],g=growth(log);
+    if(last)total+=last.n;if(g)grown+=g.n;
+    const vids=posted.filter(x=>(x.nets||[]).includes(k)&&(x.postedAt||x.post||'').startsWith(month)).length;
+    const c=add(el('div',null,'card accent'),el('h2',name),el('div',last?count(last.n):'–','big'),el('div',last?'seguidores em '+br(last.d):'Nenhum número anotado.','small'));
+    if(g)c.append(el('div',signed(g.n)+' desde '+br(g.since),g.n<0?'down':g.n>0?'up':'small'));
+    if(log.length>1){const v=log.slice(-12).map(x=>x.n),min=Math.min(...v);c.append(area(v.map(x=>x-min)))}
+    if(s.goal){const pct=Math.min(100,Math.floor((last?.n||0)/s.goal*100)),bar=el('div',null,'bar'),fill=el('i');fill.style.width=pct+'%';bar.append(fill);c.append(bar,el('div','Meta: '+count(s.goal)+' · '+pct+'%'+(last&&last.n<s.goal?' · faltam '+count(s.goal-last.n):''),'small'))}
+    c.append(el('div',vids+(vids===1?' vídeo postado':' vídeos postados')+' neste mês','small'));
+    let link=null;
+    // o programa do Windows ainda não abre outros sites, então lá o botão copia o link
+    if(s.url&&NEWSHELL)link=btn('Copiar link',()=>navigator.clipboard.writeText(s.url).then(()=>link.textContent='Copiado',()=>link.textContent='Não copiou'),'btn');
+    else if(s.url&&s.url.startsWith('https://')){link=el('a','Abrir perfil','btn');link.href=s.url;link.target='_blank';link.rel='noopener noreferrer'}
+    return add(c,add(el('div',null,'row'),btn('Anotar seguidores',()=>noteFollowers(s,name),'btn'),link,btn('Perfil e meta',()=>editNet(s,net),'btn')));
+  });
+  return [add(el('div',null,'grid'),tile(count(total),'seguidores somando as redes'),tile(signed(grown),'crescimento recente')),
+    add(el('div',null,'habits'),...cards),
+    box('Onde postei cada vídeo',posted.slice(0,20).map(x=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b',x.title),x.postedAt||x.post?el('span',br(x.postedAt||x.post),'small'):null),netChips(x))),null,'Quando um vídeo chegar em Postado, ele aparece aqui.')];
+};
 
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
