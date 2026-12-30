@@ -100,6 +100,7 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 </head>
 <body>
 <nav id="side" aria-label="Áreas">
+<svg class="mark" viewBox="0 0 64 64" role="img" aria-label="Logo do Meu Painel"><rect width="64" height="64" rx="17" style="fill:var(--brand)"/><g style="fill:var(--brand-ink)"><rect x="13" y="13" width="17" height="23" rx="5"/><rect x="34" y="13" width="17" height="13" rx="5" opacity=".5"/><rect x="13" y="40" width="17" height="11" rx="5" opacity=".5"/><rect x="34" y="30" width="17" height="21" rx="5"/></g></svg>
 <p class="kicker">Central de comando</p><p class="me" id="me">Meu Painel</p>
 <button data-go="inicio">Início</button>
 <p class="kicker">Rotina</p><button data-go="tarefas">Tarefas</button><button data-go="agenda">Agenda</button><button data-go="habitos">Hábitos</button>
@@ -480,7 +481,7 @@ const style=el('style',`.acts{display:inline-flex;gap:2px;align-items:center;fle
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tools{align-items:center}.tools input{width:auto}.tools input[type=search],.tools input[type=text]{flex:1;min-width:160px}
 dialog{background:#141010;color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(420px,92vw);padding:18px}dialog::backdrop{background:rgba(0,0,0,.75)}
 dialog label{display:block;font-size:13px;color:var(--mute);margin-top:10px}dialog input,dialog select,dialog textarea{display:block;width:100%;margin-top:4px}dialog .row{margin-top:14px}
-#logo{display:block;max-width:96px;max-height:64px;margin:0 10px 8px;border-radius:10px}.alert{border-color:var(--brand);margin-bottom:12px}
+#side svg.mark,#top svg.mark{display:block;stroke:none;width:48px;height:48px;margin:0 10px 10px}#top svg.mark{width:30px;height:30px;margin:0}#logo{display:block;max-width:96px;max-height:64px;margin:0 10px 8px;border-radius:10px}.alert{border-color:var(--brand);margin-bottom:12px}
 #side .extra{display:block;margin-bottom:6px;text-align:center;cursor:pointer}.check-l{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.check-l input{width:auto}`);
 document.head.append(style);
 const clients=()=>items.filter(x=>x.kind==='client').sort((a,b)=>a.name.localeCompare(b.name));
@@ -611,18 +612,21 @@ VIEWS.inicio=()=>{
 // 9. sua logo
 const logo=el('img');logo.id='logo';logo.alt='Sua logo';$('side').prepend(logo);
 const pick=field('file','Escolher logo');pick.accept='image/png,image/jpeg,image/webp';pick.id='logofile';pick.hidden=true;
-function showLogo(){const s=localStorage.getItem('logo');logo.hidden=!s;if(s)logo.src=s}
+// logo padrão: blocos de painel, na cor do painel. Some quando a pessoa coloca a dela e não entra nos PDFs
+$('menu').after(document.querySelector('#side .mark').cloneNode(true));
+function showLogo(){const s=localStorage.getItem('logo');logo.hidden=!s;if(s)logo.src=s;else logo.removeAttribute('src');document.querySelectorAll('.mark').forEach(m=>m.toggleAttribute('hidden',!!s));noLogo.hidden=!s}
 pick.onchange=()=>{const f=pick.files[0];pick.value='';if(!f)return;const i=new Image(),u=URL.createObjectURL(f);
   i.onload=()=>{const k=Math.min(1,192/Math.max(i.width,i.height)),c=el('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);localStorage.setItem('logo',c.toDataURL('image/png'));showLogo();URL.revokeObjectURL(u)};
   i.onerror=()=>{$('msg').textContent='Não consegui abrir essa imagem.'};i.src=u};
 const logoBtn=el('label','Sua logo','btn extra');logoBtn.htmlFor='logofile';
+const noLogo=btn('Voltar para a logo padrão',()=>{localStorage.removeItem('logo');showLogo()},'btn extra');
 // 10. guia do primeiro uso
 function guide(){
   const d=el('dialog');add(d,el('h2','Como começar'),el('p','1. No Início, escreva uma frase, como "cobrar o Pedro 200 sexta".'),el('p','2. Em Finanças, anote o que entrou e saiu. Marque "Repete todo mês" no que for fixo.'),el('p','3. Em Finanças, Clientes, cadastre o WhatsApp para cobrar com um toque.'),
     el('p',NEWSHELL?'Seus dados ficam neste computador. Uma cópia é salva sozinha em Documentos, na pasta MeuPainel-backups.':'Seus dados não são compartilhados com outras pessoas.','small'),add(el('div',null,'row'),btn('Entendi',()=>d.close(),'go')));
   d.onclose=()=>{localStorage.setItem('guia','1');d.remove()};document.body.append(d);d.showModal();
 }
-$('side').append(logoBtn,pick,btn('Como usar',guide,'btn extra'));
+$('side').append(logoBtn,noLogo,pick,btn('Como usar',guide,'btn extra'));
 showLogo();
 const cb=btn('Clientes',()=>{fin='clientes';go('financas',true)});cb.dataset.fin='clientes';$('sub').insertBefore(cb,$('sub').lastElementChild);
 LEDES.clientes='Quem deve e quem já pagou.';
