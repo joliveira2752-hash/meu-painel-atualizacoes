@@ -1172,6 +1172,79 @@ VIEWS.redes=()=>{
     box('Onde postei cada vídeo',posted.slice(0,20).map(x=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b',x.title),x.postedAt||x.post?el('span',br(x.postedAt||x.post),'small'):null),netChips(x))),null,'Quando um vídeo chegar em Postado, ele aparece aqui.')];
 };
 
+// ---- canal: o que postar hoje, publicar pelo vídeo, meta da semana e lembrete de visualizações ----
+document.head.append(el('style',`.canal .row{margin-top:10px}.canal .btn.go{color:var(--brand-ink)}.pub .line{flex-wrap:wrap}.pub .btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.pub a.btn{color:inherit;text-decoration:none}`));
+const videos=()=>items.filter(x=>x.kind==='video');
+const channel=()=>items.find(x=>x.id==='canal')||{id:'canal',kind:'channel',created:0,week:0};
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+function weekGoal(){
+  modal('Meta da semana',[['week','Quantos vídeos por semana (0 desliga)','number',channel().week||'']],o=>{save({...channel(),week:Math.min(99,Math.round(Number(o.week))||0)}).catch(()=>{})});
+}
+// abre a rede e só marca como postado quando a pessoa confirma
+function publish(x){
+  const before=x.stage,beforeDate=x.postedAt||null;let v={...x};
+  const d=el('dialog',null,'pub'),rows=el('div'),tip=el('p','','small');
+  const draw=()=>{
+    const on=v.nets||[];
+    rows.replaceChildren(...NETS.map(([k,name])=>{
+      const done=on.includes(k),b=btn(done?'Postado ✓':'Já postei',async()=>{
+        const nets=done?on.filter(n=>n!==k):[...on,k],old=v;
+        v=nets.length?{...v,nets,stage:4,postedAt:v.postedAt||today()}:{...v,nets,stage:before,postedAt:beforeDate};
+        draw();try{await save(v)}catch(e){v=old;draw();tip.textContent='Não consegui salvar. Tente de novo.'}
+      },'btn');b.setAttribute('aria-pressed',done);b.setAttribute('aria-label','Já postei no '+name);
+      return add(el('div',null,'line'),add(el('div',null,'txt'),el('b',name)),siteLink('Abrir',SHORTCUTS[k][0],name),b);
+    }));
+    tip.textContent=on.length?'O vídeo já está em Postado.':'Abra a rede, publique e volte para marcar "Já postei".';
+  };
+  const copyTitle=btn('Copiar título',()=>navigator.clipboard.writeText(v.title).then(()=>copyTitle.textContent='Copiado',()=>copyTitle.textContent='Não copiou'),'btn');
+  draw();add(d,el('h2','Publicar'),el('p',v.title),rows,tip,add(el('div',null,'row'),copyTitle,btn('Fechar',()=>d.close(),'go')));
+  d.onclose=()=>{d.remove();render(true)};document.body.append(d);d.showModal();
+}
+function askViews(x){
+  modal('Visualizações',[['views','Quantas teve "'+x.title+'" somando as redes','number','']],o=>{if(o.views!=='')save({...x,views:Math.round(Number(o.views))}).catch(()=>{})});
+}
+const channelPostDate=postDate;
+postDate=function(x){
+  if(x.stage===4)return channelPostDate(x);
+  const w=el('span');w.style.display='contents';return add(w,channelPostDate(x),btn('Publicar',()=>publish(x),'btn'));
+};
+function channelCard(){
+  const vs=videos();
+  if(!vs.length){
+    if(channel().off)return null;
+    const start=btn('Guardar minha primeira ideia',()=>{go('conteudo');$('vt').focus()},'btn go');
+    return add(el('div',null,'card accent canal'),el('h2','Seu canal hoje'),el('p','Guarde uma ideia de vídeo, e aqui aparece o que postar, o botão Publicar e a meta da semana.','small'),
+      add(el('div',null,'row'),start,btn('Não tenho canal',()=>save({...channel(),off:true}).catch(()=>{}),'btn')));
+  }
+  const c=add(el('div',null,'card accent canal'),el('h2','Seu canal hoje')),from=iso(thisWeek()[0]),goal=channel().week||0;
+  const posted=vs.filter(x=>x.stage===4&&x.postedAt>=from&&x.postedAt<=today()).length,todo=vs.filter(x=>x.stage<4);
+  if(goal){
+    const bar=el('div',null,'bar'),fill=el('i');fill.style.width=Math.min(100,Math.round(posted/goal*100))+'%';bar.append(fill);
+    c.append(el('div',posted+' de '+goal+(goal===1?' vídeo':' vídeos')+' nesta semana'+(posted>=goal?' · meta batida!':''),'small'),bar);
+  }else c.append(el('div',posted+(posted===1?' vídeo postado':' vídeos postados')+' nesta semana','small'));
+  const row=(x,info,late)=>add(el('div',null,'line'+(late?' late':'')),add(el('div',null,'txt'),el('b',x.title),el('span',info,'small')),
+    btn('Publicar',()=>publish(x),'btn go'));
+  const due=todo.filter(x=>x.post&&x.post<=today()).sort((a,b)=>a.post.localeCompare(b.post));
+  if(due.length)c.append(...due.slice(0,4).map(x=>row(x,(x.post===today()?'para postar hoje':'atrasado desde '+br(x.post))+' · '+STAGES[x.stage],x.post<today())));
+  else{
+    // sem nada para hoje: a próxima data marcada ou o vídeo mais adiantado
+    const next=todo.filter(x=>x.post).sort((a,b)=>a.post.localeCompare(b.post))[0]||[...todo].sort((a,b)=>b.stage-a.stage||a.created-b.created)[0];
+    c.append(next?row(next,'próximo'+(next.post?' em '+br(next.post):'')+' · '+STAGES[next.stage]):el('p','Nenhum vídeo na fila. Guarde uma ideia em Conteúdo.','empty'));
+  }
+  // dois dias depois de postar, pergunta as visualizações (até 30 dias)
+  const ask=vs.filter(x=>x.stage===4&&x.views==null&&!x.noViews&&x.postedAt&&x.postedAt<=daysAgo(2)&&x.postedAt>=daysAgo(30)).sort((a,b)=>b.postedAt.localeCompare(a.postedAt));
+  c.append(...ask.slice(0,2).map(x=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b','Quantas visualizações teve?'),el('span',x.title+' · postado em '+br(x.postedAt),'small')),btn('Anotar',()=>askViews(x),'btn'),btn('Pular',()=>save({...x,noViews:true}).catch(()=>{}),'btn'))));
+  const best=vs.filter(x=>x.views>0).sort((a,b)=>b.views-a.views)[0];
+  if(best)c.append(el('p','Seu melhor vídeo: '+best.title+', com '+count(best.views)+' visualizações.','small'));
+  return add(c,add(el('div',null,'row'),btn(goal?'Mudar meta':'Meta da semana',weekGoal,'btn')));
+}
+const channelHome=VIEWS.inicio;
+VIEWS.inicio=()=>{
+  const out=channelHome(),card=channelCard();if(!card)return out;
+  const at=out.findIndex(x=>x.classList?.contains('dash'));out.splice(at<0?0:at+1,0,card);return out;
+};
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
