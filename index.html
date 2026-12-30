@@ -1049,7 +1049,7 @@ go=function(v,keep){if(v!=='prompts')search.value='';goChannel(v,keep);promptToo
 
 // ---- redes sociais: seguidores, meta, link do perfil e onde cada vídeo foi postado ----
 document.head.append(el('style',`.nets{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;order:9}.nets .btn[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
-#l-redes a.btn{color:inherit;text-decoration:none}#l-redes .row{margin-top:12px}#l-redes .habits{margin-bottom:12px}#l-redes svg{display:block;width:100%;height:56px;margin-top:10px}`));
+#l-redes .yt{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}#l-redes a.btn{color:inherit;text-decoration:none}#l-redes .row{margin-top:12px}#l-redes .habits{margin-bottom:12px}#l-redes svg{display:block;width:100%;height:56px;margin-top:10px}`));
 const NETS=[['instagram','Instagram','instagram.com','https://www.instagram.com/'],['tiktok','TikTok','tiktok.com','https://www.tiktok.com/@'],['youtube','YouTube','youtube.com','https://www.youtube.com/@'],['facebook','Facebook','facebook.com','https://www.facebook.com/']];
 const social=k=>items.find(x=>x.id==='rede-'+k)||{id:'rede-'+k,kind:'social',net:k,created:0,url:'',goal:0,log:[]};
 const count=n=>n.toLocaleString('pt-BR'),signed=n=>(n>0?'+':'')+count(n);
@@ -1090,6 +1090,52 @@ function editNet(s,net){
     $('msg').textContent='';save({...s,url,goal:Math.round(Number(o.goal))||0}).catch(()=>{});
   });
 }
+// inscritos do YouTube sozinho, pelo servidor do Meu Painel. Vazio = função escondida
+const YT_SERVER='https://meu-painel-youtube.contasviral9.workers.dev';
+const YT=/^https:\/\//.test(YT_SERVER)&&NEWSHELL;let ytBusy=false,ytNote='';
+const YTERR={canal:'Não achei o canal. Confira o @ em Perfil e meta.',oculto:'Esse canal esconde o número de inscritos.',limite:'O limite de consultas de hoje acabou. Amanhã volta.',pessoa:'Você já fez muitas consultas hoje. Amanhã volta.',servidor:'O serviço está com problema. Tente mais tarde.',internet:'Não consegui atualizar agora. Confira a internet.'};
+const ytOn=()=>localStorage.getItem('ytok')==='1';
+// regra do YouTube: só o último número, fora dos backups, e no máximo 30 dias
+function ytSaved(){
+  try{const x=JSON.parse(localStorage.getItem('ytauto'));if(x&&x.url===social('youtube').url&&Date.now()-x.em<30*864e5)return x}catch(e){}
+  localStorage.removeItem('ytauto');return null;
+}
+function ytQuery(link){
+  try{
+    const u=new URL(link),p=u.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if(p[0]?.startsWith('@')&&p[0].length>1)return {tipo:'forHandle',valor:p[0]};
+    if(p[0]==='channel'&&p[1])return {tipo:'id',valor:p[1]};
+    if(p[0]==='user'&&p[1])return {tipo:'forUsername',valor:p[1]};
+  }catch(e){}
+  return null;
+}
+async function updateYoutube(){
+  if(!YT||!ytOn()||ytBusy)return;
+  const url=social('youtube').url,q=ytQuery(url);
+  if(!q){ytNote=url?YTERR.canal:'Coloque o @ do canal em Perfil e meta.';if(view==='redes')render(true);return}
+  ytBusy=true;ytNote='Atualizando…';if(view==='redes')render();
+  let r;try{r=await (await fetch(YT_SERVER+'/inscritos?'+new URLSearchParams(q),{cache:'no-store',signal:AbortSignal.timeout(15000)})).json()}catch(e){r={ok:false,why:'internet'}}
+  ytBusy=false;ytNote='';
+  if(!ytOn()||social('youtube').url!==url){if(view==='redes')render();return}
+  localStorage.setItem('yttry',today());
+  if(r.ok&&Number.isFinite(r.n))localStorage.setItem('ytauto',JSON.stringify({url,n:r.n,em:Number(r.em)||Date.now()}));
+  else ytNote=YTERR[r.why]||YTERR.internet;
+  if(view==='redes')render();
+}
+function ytPrivacy(){
+  const d=el('dialog'),on=ytOn();
+  const link=(name,url)=>{const b=btn(name,()=>{if(navigator.userAgent.includes('Casca4'))window.open(url,'_blank');else navigator.clipboard.writeText(url).then(()=>b.textContent='Link copiado',()=>b.textContent=url)},'btn');return b};
+  add(d,el('h2','YouTube automático'),el('p','O painel mostra os inscritos do seu canal e atualiza uma vez por dia, usando os Serviços de API do YouTube.'),
+    el('p','O que é enviado: o @ do canal e o endereço de internet, como em qualquer site. O servidor não guarda seu endereço: usa um código que muda todo dia, só para limitar o excesso de consultas.','small'),
+    el('p','O que fica guardado: só o último número, neste computador, por até 30 dias. No servidor, a resposta do canal fica cerca de um dia. Nada é vendido nem usado em anúncios.','small'),
+    el('p','Ao ativar, você concorda com este aviso e com os Termos de Serviço do YouTube.','small'),
+    add(el('div',null,'row'),link('Termos do YouTube','https://www.youtube.com/t/terms'),link('Privacidade do Google','https://policies.google.com/privacy')),
+    add(el('div',null,'row'),on?btn('Desligar e apagar',()=>{['ytok','ytauto','yttry'].forEach(k=>localStorage.removeItem(k));ytNote='';d.close();render(true)},'btn'):btn('Concordo e ativar',()=>{localStorage.setItem('ytok','1');d.close();updateYoutube()},'go'),btn('Fechar',()=>d.close(),'btn')));
+  d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+}
+// uma vez por dia, ao abrir ou com o programa aberto
+function dailyYoutube(){if(ready&&ytOn()&&social('youtube').url&&localStorage.getItem('yttry')!==today())updateYoutube()}
+if(YT){setTimeout(dailyYoutube,1500);setInterval(dailyYoutube,36e5)}
 VIEWS.redes=()=>{
   const month=today().slice(0,7),posted=items.filter(x=>x.kind==='video'&&x.stage===4).sort((a,b)=>(b.postedAt||b.post||'').localeCompare(a.postedAt||a.post||'')||b.created-a.created);
   let total=0,grown=0;
@@ -1103,10 +1149,12 @@ VIEWS.redes=()=>{
     if(s.goal){const pct=Math.min(100,Math.floor((last?.n||0)/s.goal*100)),bar=el('div',null,'bar'),fill=el('i');fill.style.width=pct+'%';bar.append(fill);c.append(bar,el('div','Meta: '+count(s.goal)+' · '+pct+'%'+(last&&last.n<s.goal?' · faltam '+count(s.goal-last.n):''),'small'))}
     c.append(el('div',vids+(vids===1?' vídeo postado':' vídeos postados')+' neste mês','small'));
     let link=null;
-    // o programa do Windows ainda não abre outros sites, então lá o botão copia o link
-    if(s.url&&NEWSHELL)link=btn('Copiar link',()=>navigator.clipboard.writeText(s.url).then(()=>link.textContent='Copiado',()=>link.textContent='Não copiou'),'btn');
+    // o programa antigo do Windows não abre outros sites, então lá o botão copia o link
+    if(s.url&&NEWSHELL&&!navigator.userAgent.includes('Casca4'))link=btn('Copiar link',()=>navigator.clipboard.writeText(s.url).then(()=>link.textContent='Copiado',()=>link.textContent='Não copiou'),'btn');
     else if(s.url&&s.url.startsWith('https://')){link=el('a','Abrir perfil','btn');link.href=s.url;link.target='_blank';link.rel='noopener noreferrer'}
-    return add(c,add(el('div',null,'row'),btn('Anotar seguidores',()=>noteFollowers(s,name),'btn'),link,btn('Perfil e meta',()=>editNet(s,net),'btn')));
+    const auto=YT&&k==='youtube';
+    if(auto&&ytOn()){const y=ytSaved();if(y)c.append(add(el('div',null,'yt'),el('div','Número do YouTube','small'),el('div',count(y.n)+' inscritos','big'),el('div','Fonte: YouTube, valor arredondado · '+br(iso(new Date(y.em))),'small')));if(ytNote)c.append(el('div',ytNote,'small'))}
+    return add(c,add(el('div',null,'row'),btn('Anotar seguidores',()=>noteFollowers(s,name),'btn'),link,btn('Perfil e meta',()=>editNet(s,net),'btn'),auto&&ytOn()?btn('Atualizar agora',updateYoutube,'btn'):null,auto?btn(ytOn()?'Privacidade':'Atualizar sozinho',ytPrivacy,'btn'):null));
   });
   return [add(el('div',null,'grid'),tile(count(total),'seguidores somando as redes'),tile(signed(grown),'crescimento recente')),
     add(el('div',null,'habits'),...cards),
