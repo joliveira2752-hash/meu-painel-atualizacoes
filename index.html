@@ -118,7 +118,7 @@ input,select,textarea{width:100%;min-width:0;background:var(--bg);border:1px sol
 <p id="msg" role="status">Carregando…</p>
 
 <section id="v-inicio">
-<form id="inbox" class="card"><input id="at" required maxlength="1500" aria-label="Caixa de entrada" placeholder="cobrar o Pedro 200 sexta"><button class="go" id="ab">Salvar</button></form>
+<form id="inbox" class="card"><input id="at" required maxlength="1500" aria-label="O que você quer anotar?" placeholder="O que você quer anotar?"><button class="go" id="ab">Salvar</button></form>
 <button id="undo" hidden></button>
 <div id="l-inicio"></div>
 </section>
@@ -468,8 +468,8 @@ function examples(){
 function start(){ready=true;render(true)}
 function local(){try{items=JSON.parse(localStorage.getItem('estudio'))||[]}catch(e){items=[]}$('msg').textContent='';start()}
 function owner(){try{return localStorage.getItem('nome')||''}catch(e){return ''}}
-$('name').value=owner();if(owner())$('me').textContent='Vida de '+owner();
-$('name').onchange=()=>{const n=$('name').value.trim();localStorage.setItem('nome',n);$('me').textContent=n?'Vida de '+n:'Meu Painel';render(true)};
+$('name').value=owner();if(owner())$('me').textContent='Vida de '+shortName();
+$('name').onchange=()=>{const n=$('name').value.trim();localStorage.setItem('nome',n);$('me').textContent=n?'Vida de '+shortName():'Meu Painel';render(true)};
 $('export').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='backup-painel-'+today()+'.json';a.click()};
 $('import').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1226,12 +1226,10 @@ function channelCard(){
   const row=(x,info,late)=>add(el('div',null,'line'+(late?' late':'')),add(el('div',null,'txt'),el('b',x.title),el('span',info,'small')),
     btn('Publicar',()=>publish(x),'btn go'));
   const due=todo.filter(x=>x.post&&x.post<=today()).sort((a,b)=>a.post.localeCompare(b.post));
-  if(due.length)c.append(...due.slice(0,4).map(x=>row(x,(x.post===today()?'para postar hoje':'atrasado desde '+br(x.post))+' · '+STAGES[x.stage],x.post<today())));
-  else{
-    // sem nada para hoje: a próxima data marcada ou o vídeo mais adiantado
-    const next=todo.filter(x=>x.post).sort((a,b)=>a.post.localeCompare(b.post))[0]||[...todo].sort((a,b)=>b.stage-a.stage||a.created-b.created)[0];
-    c.append(next?row(next,'próximo'+(next.post?' em '+br(next.post):'')+' · '+STAGES[next.stage]):el('p','Nenhum vídeo na fila. Guarde uma ideia em Conteúdo.','empty'));
-  }
+  // os de hoje e atrasados ficam no cartão Agora; aqui entra o próximo da fila
+  const rest=todo.filter(x=>!due.includes(x)),next=rest.filter(x=>x.post).sort((a,b)=>a.post.localeCompare(b.post))[0]||rest.sort((a,b)=>b.stage-a.stage||a.created-b.created)[0];
+  if(next)c.append(row(next,'próximo'+(next.post?' em '+br(next.post):'')+' · '+STAGES[next.stage]));
+  else if(!due.length)c.append(el('p','Nenhum vídeo na fila. Guarde uma ideia em Conteúdo.','empty'));
   // dois dias depois de postar, pergunta as visualizações (até 30 dias)
   const ask=vs.filter(x=>x.stage===4&&x.views==null&&!x.noViews&&x.postedAt&&x.postedAt<=daysAgo(2)&&x.postedAt>=daysAgo(30)).sort((a,b)=>b.postedAt.localeCompare(a.postedAt));
   c.append(...ask.slice(0,2).map(x=>add(el('div',null,'line'),add(el('div',null,'txt'),el('b','Quantas visualizações teve?'),el('span',x.title+' · postado em '+br(x.postedAt),'small')),btn('Anotar',()=>askViews(x),'btn'),btn('Pular',()=>save({...x,noViews:true}).catch(()=>{}),'btn'))));
@@ -1244,6 +1242,59 @@ VIEWS.inicio=()=>{
   const out=channelHome(),card=channelCard();if(!card)return out;
   const at=out.findIndex(x=>x.classList?.contains('dash'));out.splice(at<0?0:at+1,0,card);return out;
 };
+
+// ---- início mais simples: cartão "Agora", sem blocos vazios, e ajustes num lugar só ----
+document.head.append(el('style',`#tips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin-bottom:12px}.home>.card{margin:0}
+.agora{position:relative;overflow:hidden;isolation:isolate;padding:18px}.agora h1{margin:6px 0}.agora .stats{max-width:420px}.agora .line{background:none}.agora .rows{margin-top:10px}
+#ajBtn{display:block;width:100%;text-align:center;margin-top:10px}#streak[hidden]+#ajBtn{margin-top:auto}
+#ajustes .btn,#ajustes #name{display:block;width:100%;text-align:center;margin:0 0 8px;font-size:14px;color:var(--ink);cursor:pointer}#ajustes .btn{padding:8px 12px}#ajustes .kicker{margin:14px 0 8px;text-align:center}#ajustes .cores input{margin:0}#ajustes .go{display:block;width:100%}`));
+function shortName(){const n=owner().trim().split(/\s+/)[0]||'';return n&&n[0].toUpperCase()+n.slice(1)}
+
+// exemplos da caixa de anotar
+const tips=add(el('div'),el('span','Exemplos:','small'),...[['Tarefa','comprar pão amanhã'],['Gasto','gastei 35 no mercado'],['Cobrança','cobrar o Pedro 200 sexta']].map(([name,text])=>{
+  const b=btn(name,()=>{$('at').value=text;$('at').focus();$('at').select()},'btn');b.title=text;return b}));
+tips.id='tips';$('inbox').after(tips);
+
+// ajustes: junta nome, backup, logo, ajuda, senha e cor
+const settings=el('dialog');settings.id='ajustes';settings.append(el('h2','Ajustes'));
+{let n=$('streak').nextElementSibling;while(n){const next=n.nextElementSibling;settings.append(n);n=next}}
+settings.append(btn('Fechar',()=>settings.close(),'go'));document.body.append(settings);
+const closeSettings=()=>setTimeout(()=>settings.open&&settings.close());
+settings.addEventListener('click',e=>{if(e.target===settings||e.target.closest('.btn'))closeSettings()});
+const settingsBtn=btn('Ajustes',()=>settings.showModal(),'btn');settingsBtn.id='ajBtn';$('streak').after(settingsBtn);
+
+const fullHome=VIEWS.inicio;
+VIEWS.inicio=()=>{
+  const old=fullHome(),cards={},wrap=add(el('div'),...old);
+  wrap.querySelectorAll('.card').forEach(c=>{const h=c.querySelector('h2');if(h)cards[h.textContent]=c});
+  const extra=old.filter(x=>!x.classList.contains('dash')&&!/^(Atenção:|Resumo dos|Seu canal)/.test(x.querySelector?.('h2')?.textContent||''));
+  const habits=items.filter(x=>x.kind==='habit').sort((a,b)=>a.created-b.created),missing=habits.filter(h=>!(h.days||[]).includes(today()));
+  const open=list().filter(x=>!x.done&&!['gasto','entrada'].includes(x.type)),due=open.filter(x=>x.date&&x.date<=today()).sort(byDate);
+  const post=videos().filter(x=>x.stage<4&&x.post&&x.post<=today()).sort((a,b)=>a.post.localeCompare(b.post));
+  const rows=[...due.map(x=>line(x,x.type==='cobranca'?copy(x):null)),
+    ...post.map(x=>add(el('div',null,'line'+(x.post<today()?' late':'')),add(el('div',null,'txt'),el('b',x.title),el('span',x.post<today()?'vídeo atrasado desde '+br(x.post):'vídeo para postar hoje','small')),btn('Publicar',()=>publish(x),'btn go'))),
+    ...missing.map(h=>{const c=btn('',()=>save({...h,days:[...(h.days||[]),today()].sort().slice(-400)}).catch(()=>{}),'check');c.setAttribute('aria-pressed',false);c.setAttribute('aria-label','Marcar '+h.title);
+      return add(el('div',null,'line'),c,add(el('div',null,'txt'),el('b',h.title),el('span','hábito de hoje','small')))})];
+  const d=new Date(),h=d.getHours(),n=rows.length,used=items.some(x=>!['profile','channel','social'].includes(x.kind));
+  const now=add(el('div',null,'card accent hero agora'),el('p',d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}),'small'),
+    el('h1',(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(shortName()?', '+shortName():'')+'.'),
+    el('p',!used?'Comece anotando uma coisa na barra de cima.':n?(n===1?'Falta 1 coisa hoje:':'Faltam '+n+' coisas hoje:'):'Tudo em dia por hoje.'));
+  if(n)now.append(add(el('div',null,'rows'),...rows.slice(0,6)));
+  if(n>6)now.append(el('p','e mais '+(n-6)+' em Agenda, Conteúdo e Hábitos.','small'));
+  const owed=open.filter(x=>x.type==='cobranca').reduce((t,x)=>t+(x.value||0),0);
+  const stats=[[open.length,String(open.length),open.length===1?'pendente':'pendentes'],[owed,money(owed),'a receber']].filter(x=>x[0]);
+  if(stats.length)now.append(add(el('div',null,'stats'),...stats.map(([,v,l])=>add(el('div'),el('b',v),el('span',l,'small')))));
+
+  // só entra o que tem alguma coisa para mostrar
+  const month=today().slice(0,7),week=thisWeek().map(iso),from=daysAgo(6),hasMoney=list().some(x=>['gasto','entrada'].includes(x.type)&&(x.date||'').startsWith(month));
+  const grid=add(el('div',null,'home'),hasMoney?cards['Dinheiro do mês']:null,habits.length?cards['Hábitos de hoje']:null,
+    open.some(x=>!x.date||x.date>today())?cards['Depois']:null,habits.some(x=>(x.days||[]).some(k=>week.includes(k)))?cards['Hábitos na semana']:null);
+  const sum=grid.querySelector('.donut b');if(sum)sum.style.fontSize=Math.max(10,Math.min(17,150/sum.textContent.length))+'px';
+  const moved=list().some(x=>(['gasto','entrada'].includes(x.type)&&x.date>=from&&x.date<=today())||(x.done&&(x.doneAt||'')>=from))||habits.some(x=>(x.days||[]).some(k=>k>=from))||videos().some(x=>x.stage===4&&(x.postedAt||'')>=from);
+  return [now,cards['Seu canal hoje'],grid.children.length?grid:null,moved?cards['Resumo dos últimos 7 dias']:null,...extra].filter(Boolean);
+};
+const homeRender=render;
+render=function(force){homeRender(force);if(ready)$('streak').hidden=!items.some(x=>x.kind==='habit')};
 
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
