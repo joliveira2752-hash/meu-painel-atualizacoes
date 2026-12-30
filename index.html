@@ -928,6 +928,74 @@ const refreshBtn=btn('↻ Atualizar',()=>{
 $('me').after(refreshBtn);
 new MutationObserver(()=>{const t=$('msg').textContent;if(/mais nova|Painel atualizado/.test(t))setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},4000)}).observe($('msg'),{childList:true,characterData:true,subtree:true});
 
+// ---- subabas de Tarefas, Agenda e Hábitos ----
+document.head.append(el('style',`.subr{margin:2px 0 4px 20px;border-left:1px solid var(--line);padding-left:8px}
+.subr button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:8px;color:var(--mute);font-size:14px}
+#side .subr button[aria-current=true]{color:#fff;background:var(--soft)}`));
+const SUBS={tarefas:[['todas','Todas'],['hoje','Hoje'],['semana','Semana'],['atrasadas','Atrasadas'],['concluidas','Concluídas']],
+  agenda:[['calendario','Calendário'],['proximos','Próximos'],['passados','Passados']],
+  habitos:[['calendario','Calendário'],['hoje','Hoje'],['desempenho','Desempenho']]};
+const sub={tarefas:'todas',agenda:'calendario',habitos:'calendario'},subBox={};
+for(const v in SUBS){
+  const box_=add(el('div',null,'subr'),...SUBS[v].map(([k,name])=>{const b=btn(name,()=>{sub[v]=k;go(v,true)});b.dataset.sub=k;return b}));
+  box_.hidden=true;subBox[v]=box_;document.querySelector(`[data-go="${v}"]`).after(box_);
+}
+const goSub=go;
+go=function(v,keep){
+  const open=$('side').classList.contains('open');
+  if(SUBS[v]&&!keep)sub[v]=SUBS[v][0][0];
+  goSub(v,keep);
+  for(const k in subBox){subBox[k].hidden=k!==v;subBox[k].querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.sub===sub[k]))}
+  // no celular o menu fica aberto para escolher a subaba
+  if(SUBS[v]&&!keep&&open)$('side').classList.add('open');
+};
+
+const baseTasks=VIEWS.tarefas;
+VIEWS.tarefas=()=>{
+  const s=sub.tarefas;if(s==='todas')return baseTasks();
+  const d=new Date();d.setDate(d.getDate()+6);const end=iso(d),mine=list().filter(x=>CATS[x.type]);
+  const [title,filter,empty]={hoje:['Para hoje',x=>!x.done&&x.date===today(),'Nada marcado para hoje.'],
+    semana:['Próximos 7 dias',x=>!x.done&&x.date>=today()&&x.date<=end,'Nada marcado para os próximos 7 dias.'],
+    atrasadas:['Atrasadas',x=>late(x),'Nada atrasado.'],concluidas:['Concluídas',x=>x.done,'Nada concluído ainda.']}[s];
+  return [box(title,mine.filter(filter).sort(byDate).map(x=>line(x)),null,empty)];
+};
+const baseSchedule=VIEWS.agenda;
+VIEWS.agenda=()=>{
+  const all=baseSchedule(),top=calState.agenda.day?2:1;
+  if(sub.agenda==='calendario')return all.slice(0,top);
+  if(sub.agenda==='proximos')return all.slice(top);
+  const past=list().filter(x=>x.date&&x.date<today()&&!['gasto','entrada'].includes(x.type)).sort(byDate).reverse();
+  return [box('Passados',past.map(eventRow),null,'Nada no passado.')];
+};
+// maior sequência e sequência atual de um hábito
+function runs(days){
+  const set=new Set(days);let best=0,run=0,prev=null;
+  for(const k of [...set].sort()){const [y,m,d]=k.split('-').map(Number);run=prev&&iso(new Date(y,m-1,d-1))===prev?run+1:1;prev=k;best=Math.max(best,run)}
+  const d=new Date();let now=0;if(!set.has(iso(d)))d.setDate(d.getDate()-1);while(set.has(iso(d))){now++;d.setDate(d.getDate()-1)}
+  return {best,now};
+}
+const baseHabits=VIEWS.habitos;
+VIEWS.habitos=()=>{
+  const s=sub.habitos,hs=items.filter(x=>x.kind==='habit').sort((a,b)=>a.created-b.created);
+  if(s==='calendario'||!hs.length)return baseHabits();
+  const plural=n=>n+(n===1?' dia':' dias');
+  if(s==='hoje'){
+    const done=hs.filter(h=>(h.days||[]).includes(today())).length;
+    return [box('Hoje · '+done+' de '+hs.length,hs.map(h=>{
+      const days=h.days||[],on=days.includes(today());
+      const c=btn(on?'✓':'',()=>save({...h,days:on?days.filter(x=>x!==today()):[...days,today()].sort().slice(-400)}),'check');c.setAttribute('aria-pressed',on);c.setAttribute('aria-label','Marcar '+h.title);
+      return add(el('div',null,'line'+(on?' done':'')),c,add(el('div',null,'txt'),el('b',h.title),el('span','sequência de '+plural(runs(days).now),'small')),trash(h));
+    }))];
+  }
+  const passed=new Date().getDate(),month=today().slice(0,7);
+  return hs.map(h=>{
+    const days=h.days||[],count=days.filter(k=>k.startsWith(month)&&k<=today()).length,pct=Math.round(count/passed*100),r=runs(days);
+    const bar=el('div',null,'bar'),fill=el('i');fill.style.width=pct+'%';bar.append(fill);
+    return add(el('div',null,'card accent'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',h.title),el('span',count+' de '+plural(passed)+' neste mês · '+pct+'%','small')),trash(h)),bar,
+      el('p','Sequência atual: '+plural(r.now)+' · Maior sequência: '+plural(r.best),'small'));
+  });
+};
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
