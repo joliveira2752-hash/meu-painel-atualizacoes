@@ -996,6 +996,48 @@ VIEWS.habitos=()=>{
   });
 };
 
+// ---- subabas do Canal: Conteúdo e Prompts ----
+Object.assign(SUBS,{conteudo:[['producao','Produção'],['calendario','Calendário'],['desempenho','Desempenho']],prompts:[['todos','Todos'],['favoritos','Favoritos'],['ferramenta','Por ferramenta']]});
+Object.assign(sub,{conteudo:'producao',prompts:'todos'});
+for(const v of ['conteudo','prompts']){
+  const box_=add(el('div',null,'subr'),...SUBS[v].map(([k,name])=>{const b=btn(name,()=>{sub[v]=k;go(v,true)});b.dataset.sub=k;return b}));
+  box_.hidden=true;subBox[v]=box_;document.querySelector(`[data-go="${v}"]`).after(box_);
+}
+const baseChannel=VIEWS.conteudo;
+VIEWS.conteudo=()=>{
+  const s=sub.conteudo;
+  if(s!=='desempenho'){const all=baseChannel();return s==='producao'?all.slice(-STAGES.length):all.slice(0,-STAGES.length)}
+  const posted=items.filter(x=>x.kind==='video'&&x.stage===4),month=today().slice(0,7);
+  const inMonth=posted.filter(x=>(x.postedAt||x.post||'').startsWith(month)).length,views=posted.reduce((a,x)=>a+(x.views||0),0),num=n=>n.toLocaleString('pt-BR');
+  const top=[...posted].sort((a,b)=>(b.views||0)-(a.views||0)),max=Math.max(1,...top.map(x=>x.views||0));
+  return [add(el('div',null,'grid'),tile(String(inMonth),'postados neste mês'),tile(String(posted.length),'postados no total'),tile(num(views),'visualizações')),
+    box('Os que mais renderam',top.map(x=>{
+      const n=el('input');n.type='number';n.min=0;n.placeholder='Views';n.value=x.views??'';n.style.width='110px';n.setAttribute('aria-label','Visualizações de '+x.title);n.onchange=()=>{n.blur();save({...x,views:n.value===''?null:Number(n.value)});render(true)};
+      const bar=el('div',null,'bar'),fill=el('i');fill.style.width=Math.round((x.views||0)/max*100)+'%';bar.append(fill);
+      return add(el('div'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',x.title),el('span',num(x.views||0)+' visualizações','small')),n,trash(x)),bar);
+    }),null,'Quando um vídeo chegar em Postado, ele aparece aqui.')];
+};
+const search=el('input');search.type='search';search.placeholder='Buscar prompt';search.setAttribute('aria-label','Buscar prompt');search.style.width='100%';
+const promptTools=add(el('div',null,'tools'),search);promptTools.hidden=true;$('l-prompts').before(promptTools);search.oninput=()=>render(true);
+function promptCard(x){
+  const copyB=btn('Copiar',()=>navigator.clipboard.writeText(x.text).then(()=>copyB.textContent='Copiado',()=>copyB.textContent='Selecione e copie'),'btn');
+  const star=btn(x.fav?'★':'☆',()=>save({...x,fav:!x.fav}),'btn');star.setAttribute('aria-pressed',!!x.fav);star.setAttribute('aria-label',(x.fav?'Tirar dos favoritos: ':'Favoritar: ')+x.title);
+  const t=el('p',x.text,'small');t.style.whiteSpace='pre-wrap';t.style.overflowWrap='anywhere';
+  return add(el('div',null,'card'),add(el('div',null,'line'),add(el('div',null,'txt'),el('b',x.title),x.tool?el('span',x.tool,'small'):null),star,copyB,trash(x)),t);
+}
+VIEWS.prompts=()=>{
+  const all=items.filter(x=>x.kind==='prompt').sort((a,b)=>b.created-a.created),s=sub.prompts,q=words(search.value).trim();
+  if(!all.length)return [el('p','Salve o primeiro prompt acima.','empty')];
+  const hit=all.filter(x=>(s!=='favoritos'||x.fav)&&words(x.title+' '+(x.tool||'')+' '+x.text).includes(q));
+  if(!hit.length)return [el('p',s==='favoritos'&&!q?'Toque na estrela de um prompt para ele aparecer aqui.':'Nada encontrado.','empty')];
+  if(s!=='ferramenta')return hit.map(promptCard);
+  const groups=new Map();
+  for(const x of hit){const name=(x.tool||'').trim()||'Sem ferramenta',key=name.toLowerCase();if(!groups.has(key))groups.set(key,[name,[]]);groups.get(key)[1].push(x)}
+  return [...groups.values()].sort((a,b)=>a[0].localeCompare(b[0])).flatMap(([name,l])=>[el('h2',name+' · '+l.length),...l.map(promptCard)]);
+};
+const goChannel=go;
+go=function(v,keep){if(v!=='prompts')search.value='';goChannel(v,keep);promptTools.hidden=v!=='prompts'};
+
 go('inicio');
 // o botão só aparece quando o app do Claude no computador permite instalar
 if(window.claude?.use)claude.use('desktop').then(async d=>{
